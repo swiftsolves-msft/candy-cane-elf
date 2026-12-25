@@ -36,6 +36,8 @@ button[aria-pressed=false] .off{display:block}
 #timer.silver{color:#cdd8ea}
 #timer.bronze{color:#f0a268}
 #timer.blue{background:#1f6fe5}
+#advisory{position:absolute;z-index:1;top:12px;left:16px;right:16px;width:fit-content;margin:0 auto;padding:10px 18px;border:4px solid #d8102c;border-radius:8px;background:#fff;color:#d8102c;font-size:24px;line-height:1.15;font-weight:700;text-align:center}
+#advisory[hidden]{display:none}
 #full{position:absolute;top:12px;left:16px;right:16px;width:fit-content;margin:0 auto;padding:8px 14px;border-radius:8px;background:#ffd23e;color:#3d2600;text-align:center}
 #full[hidden]{display:none}
 #win[hidden]{display:none}
@@ -75,6 +77,7 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
 </header>
 <main id="stage">
   <canvas id="game" role="img" aria-label="Pixel-art Christmas elf climbing snow-topped platforms from a village into the night sky"></canvas>
+  <p id="advisory" role="alert" hidden>Winter weather advisory</p>
   <p id="full" role="status" hidden>Too full to reach the star! Keep scoring, or start a new game.</p>
   <section id="scores" role="dialog" aria-labelledby="scores-title" hidden>
     <h2 id="scores-title">Top 3</h2><ol class="top"></ol><p class="where" role="status"></p>
@@ -157,7 +160,7 @@ const LEGS = {
   kickB: ['.......TTTTTTT......','.......TT...TT......','.......TT..TT.......','.......TT..FF.F.....','.......FF.FFFFF.....','......FFFF.fff......'],
   jump:  ['......TTT..TTT......','......TT....TT......','......FF.F..FF.F....','.....FFFFF.FFFFF....','.....fffff.fffff....','....................']
 };
-const PAD = 7, SW = 22 + PAD * 2, SH = 33;                // sprite size with its outline and room for a belly
+const PAD = 10, SW = 22 + PAD * 2, SH = 33;                // sprite size with its outline and room for a belly
 
 // Widen the artwork by "fat" pixels: most at the belt, a little at the cheeks and between the legs
 const BULGE = [.45, .7, .9, 1, 1, 1, 1, .85, .7];
@@ -510,6 +513,11 @@ function placeToys(seed, screens, goalY, list) {
 const SPEED = 78, GRAVITY = 520, JUMP = 215, MAXFALL = 260;
 const TREAT = .02;                                      // share of his jump lost with each pie or cocoa
 const FLOAT = .03;                                      // share of normal gravity lost with each screen climbed
+// Foggy night: one game in twenty is a storm. Points, belly, float and food penalties double, and every platform is slick
+const STORM_ODDS = 1 / 20, STORM_SLIDE = 1.33;
+const isStorm = seed => random(seed ^ 0x3a7d19e3)() < STORM_ODDS;
+const storm = () => !!(level && level.storm), boost = () => storm() ? 2 : 1;
+let preview = false;                                    // opened with #storm to look at the storm: those scores are not recorded
 const ICY_SCREENS = 2, ICE_START = 6.5, ICE_STOP = 4.2, GRIP = 14;   // the last screens are icy: less grip to stop or turn means a longer skid
 const BONUS_AFTER = 8;                                  // the console and cookie appear above this screen
 const LEVEL = {
@@ -526,6 +534,7 @@ function random(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Mat
 const between = (a, b) => Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);   // sideways space, negative if overlapping
 
 function makeLevel(seed, W, H) {
+  const stormy = preview || isStorm(seed);
   const r = random(seed), pick = ([a, b]) => Math.round(mix(a, b, r()));
   const screens = pick(LEVEL.screens), top = -(screens * H - 22), goalY = top + 84;
   const ground = {x: 0, y: 0, w: W}, list = [];
@@ -588,7 +597,7 @@ function makeLevel(seed, W, H) {
     const at = d => ledge.side < 0 ? ledge.x + ledge.w - d : ledge.x + d;
     toys.push({i: 1001, kind: COOKIE, x: at(18), y: ledge.y}, {i: 1000, kind: CONSOLE, x: at(ledge.w - 8), y: ledge.y});
   }
-  for (const p of list) p.ice = p.y <= -(screens - ICY_SCREENS) * H;
+  for (const p of list) p.ice = stormy || p.y <= -(screens - ICY_SCREENS) * H;
   // the guitar and its hot dog: opposite ends of a random icy platform, a roomy and empty one if there is any
   const any = random(seed ^ 0x71f3a9b5), icy = list.filter(p => p.ice && !p.goal && !p.ledge), busy = p => toys.some(q => q.y === p.y && q.x >= p.x && q.x <= p.x + p.w);
   const roomy = icy.filter(p => p.w >= 34), free = roomy.filter(p => !busy(p)), widest = Math.max(...icy.map(p => p.w));
@@ -601,7 +610,7 @@ function makeLevel(seed, W, H) {
   // parachutes: each opens above the view the first time he climbs past its height (counted in screens)
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
   toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)});
-  return {seed, screens, H, W, top, goal, list, ledge, toys};
+  return {seed, screens, H, W, top, goal, list, ledge, toys, storm: stormy};
 }
 
 /* ---------- Scene ---------- */
@@ -658,7 +667,7 @@ function paintSky() {
   sky = layer(W, h); const g = sky.getContext('2d');
   for (let y = h, i = 0; y > 0; y -= band, i++) {
     const t = Math.min(1, i * band / (h - band)) * (STOPS.length - 1), k = Math.min(STOPS.length - 2, Math.floor(t));
-    g.fillStyle = `rgb(${STOPS[k].map((v, j) => Math.round(mix(v, STOPS[k + 1][j], t - k)))})`; g.fillRect(0, y - band, W, band);
+    g.fillStyle = `rgb(${STOPS[k].map((v, j) => Math.round(mix(mix(v, STOPS[k + 1][j], t - k), [88, 98, 122][j], storm() ? .45 : 0)))})`; g.fillRect(0, y - band, W, band);
   }
   for (let i = 0; i < W * h / 330; i++) {               // stars thicken with height
     const y = Math.floor(rnd(i + 99) ** 1.5 * (h - H * .45)), big = rnd(i + 11) > .93;
@@ -717,6 +726,26 @@ function drawFlight(t, skyTop) {
     FLYER_DOTS[Math.floor(t / 150 + n * .5) % 2].forEach(([x, y]) => dot(at + x, y0 + y, '#8ea2dc'));
   }
 }
+// Fog: loops of stepped mist that drift sideways and thicken with height
+let fog = null;
+function paintFog() {
+  fog = null; if (!storm()) return;
+  fog = [0, 1, 2].map(n => {
+    const c = layer(W, H), g = c.getContext('2d'), wave = (x, k, ph) => Math.sin(x / W * 6.28319 * k + ph);
+    for (let b = 0; b < 3; b++) for (let x = 0; x < W; x += 2) {
+      const mid = H * (b + .5) / 3 + wave(x, 1, b * 2 + n) * 9 + wave(x, 3, n * 4 + b) * 4, tall = 17 + wave(x, 2, b + n * 3) * 9 + wave(x, 5, b * 3 + n) * 4;
+      for (const [part, a] of [[1, .1], [.66, .1], [.36, .12]]) { g.fillStyle = `rgba(206,217,236,${a})`; g.fillRect(x, Math.round(mid - tall * part), 2, Math.round(tall * part * 2)); }
+    }
+    return c;
+  });
+}
+function drawFog(n, t, rise, speed, depth, strength) {
+  if (!fog) return;
+  const x = Math.round((calm ? 0 : t / 1000 * speed) % W), y = Math.round((rise * depth + n * 40) % H);
+  ctx.globalAlpha = strength;
+  for (const dx of [x, x - Math.sign(speed) * W]) for (const dy of [y, y - H]) ctx.drawImage(fog[n], dx, dy);
+  ctx.globalAlpha = 1;
+}
 function paintLand() {
   const gy = H - 22;
   far = layer(W, H); let g = far.getContext('2d');
@@ -742,10 +771,10 @@ function paintLand() {
   }
 }
 function paint() {
-  paintSky(); paintLand();
+  paintSky(); paintLand(); paintFog();
   level.list.forEach((p, n) => p.img = platformSprite(p, n));
   clouds = Array.from({length: Math.ceil(level.screens * .8 * W / 160)}, (_, i) => ({x: rnd(i + 500) * W, y: -H * (1 + rnd(i + 600) * level.screens * .45) * .5, w: 26 + rnd(i + 700) * 30, v: 1.5 + rnd(i) * 3}));
-  flakes = Array.from({length: Math.floor(W * H / 520)}, (_, i) => ({x: rnd(i + 7) * W, y: rnd(i + 200) * H, v: 9 + rnd(i + 300) * 16, z: rnd(i + 9) > .8 ? 2 : 1, p: i}));
+  flakes = Array.from({length: Math.floor(W * H / (storm() ? 190 : 520))}, (_, i) => ({x: rnd(i + 7) * W, y: rnd(i + 200) * H, v: 9 + rnd(i + 300) * 16, z: rnd(i + 9) > .8 ? 2 : 1, p: i}));
 }
 
 /* ---------- Player ---------- */
@@ -766,8 +795,14 @@ const over = p => elf.x > p.x - 4 && elf.x < p.x + p.w + 4;
 const camGoal = () => Math.max(level.top, Math.min(22 - H, elf.y - H * .58));
 const el = id => document.getElementById(id);
 
+let adviceTimer = 0;
+function advise(on) {                                   // the storm banner: once at the start, for four seconds
+  clearTimeout(adviceTimer); el('advisory').hidden = !on;
+  if (on) adviceTimer = setTimeout(() => { el('advisory').hidden = true; }, 4000);
+}
 function newGame(seed = Math.floor(Math.random() * 2 ** 31)) {
-  level = makeLevel(seed, W, H); paint();
+  preview = location.hash === '#storm';
+  level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
   cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
   drift = {}; nextSong(); newHerd(); flight = -1; flown = false;
@@ -792,7 +827,7 @@ function settle() {
 }
 function showToys() {
   score = bonus; treats = slowed = 0;
-  for (const q of level.toys) if (taken.has(q.i)) { score += TOYS[q.kind].points || 0; treats += TOYS[q.kind].treat || 0; slowed += TOYS[q.kind].slow || 0; }
+  for (const q of level.toys) if (taken.has(q.i)) { score += (TOYS[q.kind].points || 0) * boost(); treats += TOYS[q.kind].treat || 0; slowed += TOYS[q.kind].slow || 0; }
   el('score').textContent = `Score ${score}`;
 }
 const DRIFT_SPEED = 21;
@@ -815,7 +850,7 @@ function updateDrift(dt) {
 function collect() {
   for (const q of level.toys) if (inPlay(q) && Math.abs(elf.x - q.x) < (TOYS[q.kind].treat ? 9 : 13) && elf.y > q.y - 11 && elf.y - 28 < q.y) {
     taken.add(q.i); showToys(); if (TOYS[q.kind].sound) play(TOYS[q.kind].sound);
-    if (TOYS[q.kind].points) pops.push({x: q.x, y: q.y - 46, l: .9, text: '+' + TOYS[q.kind].points});
+    if (TOYS[q.kind].points) pops.push({x: q.x, y: q.y - 46, l: .9, text: '+' + TOYS[q.kind].points * boost()});
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; puffs.push({x: q.x, y: q.y - 7, vx: Math.cos(a) * 45, vy: Math.sin(a) * 45 - 15, l: .45, c: i % 2 ? '#ffd23e' : '#ffffff'}); }
   }
 }
@@ -828,10 +863,10 @@ function runBonus(dt) {
   if ((count.wait -= dt) > 0) return;
   count.due += dt * 45;
   const n = Math.min(count.left, Math.floor(count.due)); count.due -= n;
-  if (n) { count.left -= n; bonus += n * POINTS_PER_SECOND; showToys(); }
+  if (n) { count.left -= n; bonus += n * POINTS_PER_SECOND * boost(); showToys(); }
   if (!count.left) {
     count = null;
-    if (medal) { bonus += medal.points; showToys(); play('powerup'); pops.push({x: elf.x, y: elf.y - 62, l: 1.4, text: '+' + medal.points}); }
+    if (medal) { bonus += medal.points * boost(); showToys(); play('powerup'); pops.push({x: elf.x, y: elf.y - 62, l: 1.4, text: '+' + medal.points * boost()}); }
     showResult(false, medal ? 1100 : 700);
   }
 }
@@ -866,7 +901,7 @@ function loadTop() {
     .then(all => { top3 = tidy(all.top); shared = true; }, () => { if (!shared) loadLocal(); shared = false; })
     .finally(() => { loading = null; });
 }
-const isRecord = points => points > 0 && (top3.length < TOP_SIZE || points > top3[TOP_SIZE - 1].score);
+const isRecord = points => !preview && points > 0 && (top3.length < TOP_SIZE || points > top3[TOP_SIZE - 1].score);
 async function addRecord(name, points) {
   if (SCORES_URL) {
     const all = await ask('/api/scores', {method: 'POST', body: JSON.stringify({name, score: points})});
@@ -912,7 +947,7 @@ function showResult(splat, delay) {
     if (!won || g !== game) return;
     el('result').textContent = splat ? 'Splat!' : 'You reached the star!';
     el('final').textContent = `Score ${score}`;
-    el('tally').textContent = doomed ? 'Time ran out before he reached the star.' : splat ? 'You fell more than a whole screen.' : `${medal ? `${medal.name} race medal +${medal.points}. ` : ''}Time bonus +${timeLeft * POINTS_PER_SECOND}.`;
+    el('tally').textContent = doomed ? 'Time ran out before he reached the star.' : splat ? 'You fell more than a whole screen.' : `${medal ? `${medal.name} race medal +${medal.points * boost()}. ` : ''}Time bonus +${timeLeft * POINTS_PER_SECOND * boost()}.`;
     fresh = null; showTop(); el('oops').hidden = true;
     const record = isRecord(score); askInitials(record); el('initials').value = ''; el('save').disabled = true;
     el('win').className = splat || record ? 'high' : ''; el('win').hidden = false;   // up high, a phone keyboard can't cover the box
@@ -920,10 +955,10 @@ function showResult(splat, delay) {
   }, delay);
 }
 const screenNow = () => Math.max(0, Math.min(level.screens - 1, Math.floor(-elf.y / level.H)));   // 0 on the first screen
-const gravityAt = y => 1 - FLOAT * Math.max(0, Math.min(level.screens - 1, Math.floor(-y / level.H)));   // 1 at the start
+const gravityAt = y => 1 - FLOAT * boost() * Math.max(0, Math.min(level.screens - 1, Math.floor(-y / level.H)));   // 1 at the start
 const gravity = () => gravityAt(elf.y);
 const walkSpeed = () => SPEED * Math.max(.6, 1 - slowed);   // each bite takes a share of his walking speed too
-const jumpPower = () => Math.max(.2, 1 - TREAT * treats);   // the fatter he is, the lower he jumps
+const jumpPower = () => Math.max(.2, 1 - TREAT * boost() * treats);   // the fatter he is, the lower he jumps
 // Can he still get to the star? Follows every hop and safe drop from where he stands, using his current jump.
 function canFinish() {
   const v = JUMP * jumpPower(), snow = {x: 0, y: 0, w: W}, all = [snow, ...level.list], first = elf.on || snow, seen = new Set([first]), todo = [first];
@@ -946,7 +981,7 @@ function checkFull() {                                  // warn once per game, f
   warned = true; el('full').hidden = false;
   warnTimer = setTimeout(() => { el('full').hidden = true; }, 4000);
 }
-const fatness = () => Math.min(13, Math.ceil(treats < 9 ? treats : 8 + (treats - 8) / 2));   // extra pixels round the belt
+const fatness = () => Math.min(storm() ? 20 : 13, boost() * Math.ceil(treats < 9 ? treats : 8 + (treats - 8) / 2));   // extra pixels round the belt
 // True while he is falling and whatever is under him now is too far down to survive. Steering over a safe platform rights him.
 function headedForSplat() {
   if (elf.floor || won) return false;
@@ -965,7 +1000,7 @@ function update(dt, t) {
   if (clock >= LIMIT && !won && !doomed) doom();
   if (count) runBonus(dt);
   const icy = elf.floor && elf.on && elf.on.ice;
-  elf.vx += (want - elf.vx) * Math.min(1, dt * (!icy ? GRIP : want && want * elf.vx >= 0 ? ICE_START : ICE_STOP));
+  elf.vx += (want - elf.vx) * Math.min(1, dt * (!icy ? GRIP : want && want * elf.vx >= 0 ? ICE_START : ICE_STOP / (storm() ? STORM_SLIDE : 1)));
   elf.skid = icy && Math.abs(elf.vx) > 12 && want * elf.vx <= 0;                     // sliding on after letting go or turning round
   if (elf.skid && Math.random() < dt * 40) puffs.push({x: elf.x, y: elf.y - 1, vx: -elf.vx * .3, vy: -15 - Math.random() * 20, l: .3, c: '#a8e0ff'});
   if (!want && Math.abs(elf.vx) < 2) elf.vx = 0;
@@ -1002,7 +1037,8 @@ function update(dt, t) {
   puffs.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; });
   flakes.forEach(f => {
     f.y -= (cam - before) * (f.z === 2 ? 1 : .6);
-    if (!calm) { f.y += f.v * dt; f.x += Math.sin(t / 900 + f.p) * 5 * dt; }
+    if (!calm && storm()) { f.y += (110 + f.v * 6) * dt; f.x -= (70 + f.v * 3) * dt; if (f.x < -4) f.x += W + 6; }
+    else if (!calm) { f.y += f.v * dt; f.x += Math.sin(t / 900 + f.p) * 5 * dt; }
     if (f.y > H) { f.y -= H + 2; f.x = Math.random() * W; } else if (f.y < -2) { f.y += H + 2; f.x = Math.random() * W; }
   });
   if (!calm) clouds.forEach(c => { c.x += c.v * dt; if (c.x > W + 4) c.x = -c.w - 4; });
@@ -1010,7 +1046,7 @@ function update(dt, t) {
 function puff(n) { for (let i = 0; i < n; i++) puffs.push({x: elf.x + (Math.random() - .5) * 14, y: elf.y - 1, vx: (Math.random() - .5) * 50, vy: -10 - Math.random() * 25, l: .4}); }
 
 const KICK = ['kickA', 'jump', 'kickB', 'jump'];            // leg kicks, looped until he lands
-const DIGITS = {'+': ['...','.#.','###','.#.','...'], 0: ['###','#.#','#.#','#.#','###'], 1: ['.#.','##.','.#.','.#.','###'], 2: ['###','..#','###','#..','###'], 3: ['###','..#','###','..#','###'], 5: ['###','#..','###','..#','###']};
+const DIGITS = {'+': ['...','.#.','###','.#.','...'], 0: ['###','#.#','#.#','#.#','###'], 1: ['.#.','##.','.#.','.#.','###'], 2: ['###','..#','###','#..','###'], 3: ['###','..#','###','..#','###'], 4: ['#.#','#.#','###','..#','..#'], 5: ['###','#..','###','..#','###'], 6: ['###','#..','###','#.#','###'], 7: ['###','..#','..#','.#.','.#.'], 8: ['###','#.#','###','#.#','###'], 9: ['###','#.#','###','..#','###']};
 const STAR = ['......#......','.....###.....','.....###.....','#############','.###########.','..#########..','...#######...','...#######...','..####.####..','..##.....##..'];
 function draw(t) {
   const rise = Math.round(22 - H - cam), top = Math.round(cam);   // rise = how far the view has climbed
@@ -1029,7 +1065,12 @@ function draw(t) {
   }
   drawHerd(t, top);
   ctx.fillStyle = '#ffffff';
-  const flake = f => ctx.fillRect(Math.floor(f.x), Math.floor(f.y), f.z, f.z);
+  const gale = storm(), flake = f => { const x = Math.floor(f.x), y = Math.floor(f.y); ctx.fillRect(x, y, f.z, f.z); if (gale) { ctx.fillRect(x + 1, y - 2, 1, 2); ctx.fillRect(x + 2, y - 4, 1, 2); } };
+  if (gale) {                                           // a veil over the far scenery, then two banks of fog behind the platforms
+    ctx.fillStyle = `rgba(150,164,192,${.16 + .14 * Math.min(1, rise / -level.top)})`; ctx.fillRect(0, 0, W, H); ctx.fillStyle = '#ffffff';
+    drawFog(0, t, rise, 9, .5, 1); drawFog(1, t, rise, -15, .75, .9);
+  }
+  ctx.fillStyle = '#ffffff';
   flakes.forEach(f => f.z === 1 && flake(f));
   for (const p of level.list) if (p.y - top > -20 && p.y - top < H + 2) ctx.drawImage(p.img, p.x - 1, p.y - top - 1);
   for (const q of level.toys) if (inPlay(q) && q.y - top > -4 && q.y - top < H + 30) {
@@ -1056,6 +1097,7 @@ function draw(t) {
     ctx.fillStyle = '#1b1430'; ctx.fillRect(x + 1, y + 1, 2, 2); ctx.fillStyle = '#ffd23e'; ctx.fillRect(x, y, 2, 2);
   }))));
   ctx.fillStyle = '#ffffff'; flakes.forEach(f => f.z === 2 && flake(f));
+  drawFog(2, t, rise, 24, 1, .6);                       // and one thin bank in front of everything
   showTime();
 }
 
@@ -1082,7 +1124,7 @@ function start(saved) {
   loadTop();                                            // also wakes the scores API, so it is quick by the end of the climb
   resize();
   if (saved && saved.seed && !saved.won) {              // the page was refreshed mid-climb: carry on
-    newGame(saved.seed); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); showToys(); warned = !!saved.warned; setTimeout(checkFull);
+    newGame(saved.seed); advise(false); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); showToys(); warned = !!saved.warned; setTimeout(checkFull);
     clock = saved.clock || 0; elf.y = saved.y; elf.x = saved.at * W; if (elf.y < -12) settle(); else elf.y = 0; cam = camGoal();
   } else newGame();
   const ro = new ResizeObserver(() => { if (stage.clientWidth) resize(); }); ro.observe(stage);

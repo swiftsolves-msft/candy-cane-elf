@@ -17,6 +17,7 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - An 80s axe guitar worth 500 sits on one of the icy platforms, always next to a hot dog.
 - Pie, cocoa, cookies, the hot dog and the parachuting pretzel make the elf fatter, weaken his jump and slow him down. Eat too many and he can't reach the star.
 - The platforms on the last 2 screens are icy, so he skids.
+- One game in 20 is a foggy storm night: double points, but double belly, float and food penalties, and every platform is slick. Add `#storm` to the address to preview it without recording scores.
 - Fall more than a whole screen, or run out of time, and he goes splat.
 - Each second left when he touches the star adds 10 points.
 - Race medals go by pace: gold (6 seconds a screen or faster) adds 500, silver (7) adds 250, bronze (8) adds 100. The timer's color shows the medal still within reach.
