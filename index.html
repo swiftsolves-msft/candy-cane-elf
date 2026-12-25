@@ -778,7 +778,7 @@ function end(splat) {
   if (splat) showResult(true, 1100); else count = {left: Math.max(0, Math.ceil(LIMIT - clock)), wait: .8, due: 0};
 }
 /* ---------- Top 3: shared by every player once SCORES_URL is set, otherwise kept in this browser ---------- */
-const SCORES_URL = '';                                  // address of the scores API in the api folder, printed by deploy.sh. It is public: never put a storage key here
+const SCORES_URL = 'https://elf-scores-rnc3aksslrr2q.azurewebsites.net';   // address of the scores API in the api folder, printed by deploy.sh. It is public: never put a storage key here
 const TOP_KEY = 'candy-cane-elf-top3', TOP_SIZE = 3;
 let top3 = [], fresh = null, shared = false;            // fresh = the entry just added, highlighted; shared = the list came from the server
 let loading = null, paused = false;
