@@ -38,6 +38,13 @@ button[aria-pressed=false] .off{display:block}
 #timer.blue{background:#1f6fe5}
 #advisory{position:absolute;z-index:1;top:12px;left:16px;right:16px;width:fit-content;margin:0 auto;padding:10px 18px;border:4px solid #d8102c;border-radius:8px;background:#fff;color:#d8102c;font-size:24px;line-height:1.15;font-weight:700;text-align:center}
 #advisory[hidden]{display:none}
+main #storm{position:absolute;top:108px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);height:auto;min-height:56px;padding:8px 16px;background:#1b1430;color:#fff;font-size:17px;line-height:1.2;text-align:left;box-shadow:0 0 0 3px #fff;touch-action:manipulation}
+main #storm[hidden]{display:none}
+#storm small{font-size:14px;font-weight:500;color:#c9d3ee}
+#storm i{flex:none;width:52px;height:28px;border-radius:14px;background:#5b5676;position:relative}
+#storm i::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:10px;background:#fff;transition:left .15s}
+#storm[aria-checked=true] i{background:#d8102c}
+#storm[aria-checked=true] i::after{left:28px}
 #full{position:absolute;top:12px;left:16px;right:16px;width:fit-content;margin:0 auto;padding:8px 14px;border-radius:8px;background:#ffd23e;color:#3d2600;text-align:center}
 #full[hidden]{display:none}
 #win[hidden]{display:none}
@@ -78,6 +85,7 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
 <main id="stage">
   <canvas id="game" role="img" aria-label="Pixel-art Christmas elf climbing snow-topped platforms from a village into the night sky"></canvas>
   <p id="advisory" role="alert" hidden>Winter weather advisory</p>
+  <button id="storm" role="switch" aria-checked="false"><i></i><span>Winter weather advisory mode<br><small>Double points, double trouble</small></span></button>
   <p id="full" role="status" hidden>Too full to reach the star! Keep scoring, or start a new game.</p>
   <section id="scores" role="dialog" aria-labelledby="scores-title" hidden>
     <h2 id="scores-title">Top 3</h2><ol class="top"></ol><p class="where" role="status"></p>
@@ -522,7 +530,8 @@ const FLOAT = .03;                                      // share of normal gravi
 const STORM_ODDS = 1 / 20, STORM_SLIDE = 1.33;
 const isStorm = seed => random(seed ^ 0x3a7d19e3)() < STORM_ODDS;
 const storm = () => !!(level && level.storm), boost = () => storm() ? 2 : 1;
-let preview = false;                                    // opened with #storm to look at the storm: those scores are not recorded
+let stormMode = location.hash === '#storm';             // the switch shown before a game starts; #storm in the address turns it on too
+try { stormMode ||= localStorage.getItem('elf-storm') === 'on'; } catch {}
 const ICY_SCREENS = 2, ICE_START = 6.5, ICE_STOP = 4.2, GRIP = 14;   // the last screens are icy: less grip to stop or turn means a longer skid
 const BONUS_AFTER = 8;                                  // the console and cookie appear above this screen
 const LEVEL = {
@@ -539,7 +548,7 @@ function random(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Mat
 const between = (a, b) => Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);   // sideways space, negative if overlapping
 
 function makeLevel(seed, W, H) {
-  const stormy = preview || isStorm(seed);
+  const stormy = stormMode || isStorm(seed);
   const r = random(seed), pick = ([a, b]) => Math.round(mix(a, b, r()));
   const screens = pick(LEVEL.screens), top = -(screens * H - 22), goalY = top + 84;
   const ground = {x: 0, y: 0, w: W}, list = [];
@@ -810,12 +819,11 @@ function advise(on) {                                   // the storm banner: onc
   clearTimeout(adviceTimer); el('advisory').hidden = !on;
   if (on) adviceTimer = setTimeout(() => { el('advisory').hidden = true; }, 4000);
 }
-function newGame(seed = Math.floor(Math.random() * 2 ** 31)) {
-  preview = location.hash === '#storm';
+function newGame(seed = Math.floor(Math.random() * 2 ** 31), sameSong = false) {
   level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
   cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; bikeUsed = false; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
-  drift = {}; nextSong(); newHerd(); flight = -1; flown = false;
+  drift = {}; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
   taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
   el('win').hidden = el('full').hidden = true;
 }
@@ -912,7 +920,7 @@ function loadTop() {
     .then(all => { top3 = tidy(all.top); shared = true; }, () => { if (!shared) loadLocal(); shared = false; })
     .finally(() => { loading = null; });
 }
-const isRecord = points => !preview && points > 0 && (top3.length < TOP_SIZE || points > top3[TOP_SIZE - 1].score);
+const isRecord = points => points > 0 && (top3.length < TOP_SIZE || points > top3[TOP_SIZE - 1].score);
 async function addRecord(name, points) {
   if (SCORES_URL) {
     const all = await ask('/api/scores', {method: 'POST', body: JSON.stringify({name, score: points})});
@@ -1156,7 +1164,7 @@ function draw(t) {
   }))));
   ctx.fillStyle = '#ffffff'; flakes.forEach(f => f.z === 2 && flake(f));
   drawFog(2, t, rise, 24, 1, .6);                       // and one thin bank in front of everything
-  showTime();
+  showTime(); showPick();
 }
 
 /* ---------- Input ---------- */
@@ -1173,6 +1181,18 @@ addEventListener('keyup', e => { const a = map[e.code]; if (a) { if (!won) e.pre
 function letGo() { ['left', 'right', 'jump'].forEach(a => press(a, false)); }
 addEventListener('blur', letGo);
 document.addEventListener('visibilitychange', letGo);
+// Storm switch: only offered until his first move, and it starts a fresh climb in the chosen weather
+el('storm').addEventListener('click', () => {
+  if (moving || won) return;
+  stormMode = !level.storm; try { localStorage.setItem('elf-storm', stormMode ? 'on' : 'off'); } catch {}
+  let seed; do seed = Math.floor(Math.random() * 2 ** 31); while (!stormMode && isStorm(seed));
+  newGame(seed, true); el('storm').blur();
+});
+let shownPick = '';
+function showPick() {
+  const now = moving || won ? 'gone' : String(level.storm); if (now === shownPick) return;
+  shownPick = now; el('storm').hidden = now === 'gone'; el('storm').setAttribute('aria-checked', level.storm);
+}
 ['again', 'new'].forEach(id => el(id).addEventListener('click', () => { if (paused) openBoard(false); newGame(); el(id).blur(); }));
 
 /* ---------- Loop ---------- */
@@ -1182,14 +1202,14 @@ function start(saved) {
   loadTop();                                            // also wakes the scores API, so it is quick by the end of the climb
   resize();
   if (saved && saved.seed && !saved.won) {              // the page was refreshed mid-climb: carry on
-    newGame(saved.seed); advise(false); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); burned = saved.burned || burned; bikeUsed = !!saved.bikeUsed; showToys(); warned = !!saved.warned; setTimeout(checkFull);
+    stormMode = !!saved.storm; newGame(saved.seed); advise(false); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); burned = saved.burned || burned; bikeUsed = !!saved.bikeUsed; showToys(); warned = !!saved.warned; setTimeout(checkFull);
     clock = saved.clock || 0; elf.y = saved.y; elf.x = saved.at * W; if (elf.y < -12) settle(); else elf.y = 0; cam = camGoal();
   } else newGame();
   const ro = new ResizeObserver(() => { if (stage.clientWidth) resize(); }); ro.observe(stage);
   requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({seed: level.seed, H: level.H, at: elf.x / W, y: elf.y, clock, won, warned, burned, bikeUsed, taken: [...taken]}));
+hot?.snapshot?.(() => ({seed: level.seed, storm: level.storm, H: level.H, at: elf.x / W, y: elf.y, clock, won, warned, burned, bikeUsed, taken: [...taken]}));
 if (hot?.ready) hot.ready(start); else start(hot?.data);
 }
 </script>
