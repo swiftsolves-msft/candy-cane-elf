@@ -970,11 +970,11 @@ const gravityAt = y => 1 - FLOAT * boost() * Math.max(0, Math.min(level.screens 
 const gravity = () => gravityAt(elf.y);
 const walkSpeed = () => SPEED * Math.max(.6, 1 - slowed);   // each bite takes a share of his walking speed too
 const jumpPower = () => Math.max(.2, 1 - TREAT * boost() * treats);   // the fatter he is, the lower he jumps
-// Can he still get to the star? Follows every hop and safe drop from where he stands, using his current jump.
-function canFinish() {
+// Can he still get to a place, such as the star's platform or the bike? Follows every hop and safe drop from where he stands, using his current jump.
+function canReach(place) {
   const v = JUMP * jumpPower(), snow = {x: 0, y: 0, w: W}, all = [snow, ...level.list], first = elf.on || snow, seen = new Set([first]), todo = [first];
   while (todo.length) {
-    const p = todo.pop(); if (p.goal || (!bikeUsed && level.bike && p === level.bike.p && p.y < elf.y + level.H)) return true;   // a bike not far below can still save him
+    const p = todo.pop(); if (p === place) return true;
     for (const q of all) {
       if (seen.has(q)) continue;
       const h = p.y - q.y, line = Math.ceil(p.y / level.H) * level.H - level.H, low = gravityAt(p.y), high = gravityAt(q.y);
@@ -988,7 +988,9 @@ function canFinish() {
 }
 let warned = false, warnTimer = 0;
 function checkFull() {                                  // warn once per game, for four seconds
-  if (warned || won || doomed || treats < 1 || canFinish()) return;
+  if (warned || won || doomed || treats < 1 || canReach(level.goal)) return;
+  const bike = !bikeUsed && level.bike && canReach(level.bike.p);
+  el('full').textContent = `Too full to reach the star! ${!bike ? 'Keep scoring, or start a new game.' : level.bike.y > elf.y + 8 ? 'Carefully jump down to the bike and work out.' : 'Find the bike and work out.'}`;
   warned = true; el('full').hidden = false;
   warnTimer = setTimeout(() => { el('full').hidden = true; }, 4000);
 }
