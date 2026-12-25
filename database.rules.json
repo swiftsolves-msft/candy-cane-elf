@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "scores": {
+      ".read": true,
+      ".indexOn": "score",
+      "$entry": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "newData.hasChildren(['name', 'score', 'at'])",
+        "name": { ".validate": "newData.isString() && newData.val().matches(/^[A-Z][A-Z][A-Z]$/)" },
+        "score": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 2000 && newData.val() % 1 === 0" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
