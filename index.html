@@ -450,7 +450,7 @@ function drawHerd(t, top) {
 }
 
 /* ---------- Toys to collect ---------- */
-const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a'};
+const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a', V:'#9a5be0', v:'#6f37b4', Y:'#ffd23e', s:'#dfe9ff', p:'#c47a35'};
 const TOYS = [
   {name: 'teddy bears', sound: 'squeeze', points: 100, art: ['.bb.....bb.','bbbbbbbbbbb','.bbbbbbbbb.','.bbEbbbEbb.','.bblllllbb.','.bbllEllbb.','..brrrrrb..','.bbblllbbb.','bbblllllbbb','.bbblllbbb.','.lbb...bbl.']},
   {name: 'footballs', sound: 'whistle', points: 50, art: ['....ooooo....','..ooooooooo..','.owoowowoowo.','oowowwwwwowoo','dowoowowoowod','.dwooooooowd.','..ddooooodd..','....ddddd....']},
@@ -458,9 +458,12 @@ const TOYS = [
   {name: 'slices of pumpkin pie', sound: 'munch', treat: 1, art: ['......ww.....','.....wwww.tt.','...PPwwwwPttt','.PPPPPPPPPttt','PPPPPPPPPPttt','qqqqqqqqqqutt','.qqqqqqqqquut','..uuuuuuuuuu.']},
   // the two one-offs on the bonus ledge; a cookie weighs as much as three treats, so it costs .06 of his jump
   {name: 'game console', sound: 'powerup', points: 250, edge: '#c3c9d6', art: ['....GGGGGGGGG....','...GGkGGGGGwGG...','...GkkkGGGwGwG...','...GGkGGGGGwGG...','...GG..GGG..GG...','kkkkkkkkkkkkkkkkk','kGGGGGGGGGGGGGGGk','kkkKKKKKKKKKkkrkk','kkkkkkkkkkkkkkkkk','.DDD.........DDD.']},
-  {name: 'chocolate chip cookie', sound: 'munch', treat: 3, art: ['...CCCC...','.CCCcCCCC.','.CcCCCCcC.','CCCCCcCCCC','CCcCCCCCCS','CCCCCCcCcS','.CCcCCCCS.','.SCCCCcSS.','...SSSS...']}
+  {name: 'chocolate chip cookie', sound: 'munch', treat: 3, art: ['...CCCC...','.CCCcCCCC.','.CcCCCCcC.','CCCCCcCCCC','CCcCCCCCCS','CCCCCCcCcS','.CCcCCCCS.','.SCCCCcSS.','...SSSS...']},
+  // these two drift down by parachute; the pretzel weighs the same as the cookie
+  {name: 'wrapped gift', sound: 'powerup', points: 350, art: ['......rrrwwwrrr......','...rrrrrwwwwwrrrrr...','..wrrrrrwwwwwrrrrrw..','.wwrrrrrwwwwwrrrrrww.','.wwrrrrrwwwwwrrrrrww.','.ww..rr..www..rr..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','......YY.YYY.YY......','.......YYYYYYY.......','....VVVVVYYYVVVVV....','....VVVVVYYYVVVVV....','....vvvvvYYYvvvvv....','.....VVVVYYYVVVV.....','.....VVVVYYYVVVV.....','.....YYYYYYYYYYY.....','.....VVVVYYYVVVV.....','.....vvvvYYYvvvv.....']},
+  {name: 'pretzel', sound: 'munch', treat: 3, art: ['......mmmwwwmmm......','...mmmmmwwwwwmmmmm...','..wmmmmmwwwwwmmmmmw..','.wwmmmmmwwwwwmmmmmww.','.wwmmmmmwwwwwmmmmmww.','.ww..mm..www..mm..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','......ppp...ppp......','.....ppwpp.ppwpp.....','....pp...ppp...pp....','....pw..pp.pp..wp....','....pp.pp...pp.pp....','.....ppwp...pwpp.....','......ppp...ppp......','.....pp.ppwpp.pp.....','........ppppp........']}
 ];
-const CONSOLE = 4, COOKIE = 5;
+const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7;
 for (const toy of TOYS) {
   const a = toy.art, w = a[0].length, c = toy.img = document.createElement('canvas'); c.width = w + 2; c.height = a.length + 2;
   const g = c.getContext('2d'), on = (x, y) => a[y] && a[y][x] && a[y][x] !== '.';
@@ -564,6 +567,9 @@ function makeLevel(seed, W, H) {
     const at = d => ledge.side < 0 ? ledge.x + ledge.w - d : ledge.x + d;
     toys.push({i: 1001, kind: COOKIE, x: at(18), y: ledge.y}, {i: 1000, kind: CONSOLE, x: at(ledge.w - 8), y: ledge.y});
   }
+  // parachutes: each opens above the view the first time he climbs past its height (counted in screens)
+  const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
+  toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)});
   return {seed, screens, H, W, top, goal, list, ledge, toys};
 }
 
@@ -722,7 +728,7 @@ function newGame(seed = Math.floor(Math.random() * 2 ** 31)) {
   level = makeLevel(seed, W, H); paint();
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
   cam = 22 - H; clock = 0; moving = won = dead = doomed = false; bonus = 0; count = null; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
-  nextSong(); newHerd(); flight = -1; flown = false;
+  drift = {}; nextSong(); newHerd(); flight = -1; flown = false;
   taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
   el('win').hidden = el('full').hidden = true;
 }
@@ -747,8 +753,25 @@ function showToys() {
   for (const q of level.toys) if (taken.has(q.i)) { score += TOYS[q.kind].points || 0; treats += TOYS[q.kind].treat || 0; }
   el('score').textContent = `Score ${score}`;
 }
+const DRIFT_SPEED = 21;
+let drift = {};                                         // parachutes that have opened this game, by toy number
+const inPlay = q => !taken.has(q.i) && (!q.float || (drift[q.i] && !drift[q.i].gone));
+function updateDrift(dt) {
+  for (const q of level.toys) if (q.float && !taken.has(q.i)) {
+    let d = drift[q.i];
+    if (!d) {
+      if (doomed || won || elf.y > -q.float) continue;
+      const reach = Math.min(90, W * .5), aside = (30 + Math.random() * (reach - 30)) * (Math.random() < .5 ? -1 : 1);   // off to one side, but close enough to get to
+      let x = elf.x + aside; if (x < 24 || x > W - 24) x = elf.x - aside;
+      d = drift[q.i] = {at: Math.max(24, Math.min(W - 24, x)) / W, y: cam - 4, age: Math.random() * 6, gone: false};
+    }
+    if (d.gone) continue;
+    d.age += dt; d.y += DRIFT_SPEED * dt; if (d.y > cam + H + 60) d.gone = true;                                       // missed
+    q.x = Math.round(d.at * W + Math.sin(d.age * 1.4) * 9); q.y = Math.round(d.y);
+  }
+}
 function collect() {
-  for (const q of level.toys) if (!taken.has(q.i) && Math.abs(elf.x - q.x) < (TOYS[q.kind].treat ? 9 : 13) && elf.y > q.y - 11 && elf.y - 28 < q.y) {
+  for (const q of level.toys) if (inPlay(q) && Math.abs(elf.x - q.x) < (TOYS[q.kind].treat ? 9 : 13) && elf.y > q.y - 11 && elf.y - 28 < q.y) {
     taken.add(q.i); showToys(); if (TOYS[q.kind].sound) play(TOYS[q.kind].sound);
     if (TOYS[q.kind].points) pops.push({x: q.x, y: q.y - 46, l: .9, text: '+' + TOYS[q.kind].points});
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; puffs.push({x: q.x, y: q.y - 7, vx: Math.cos(a) * 45, vy: Math.sin(a) * 45 - 15, l: .45, c: i % 2 ? '#ffd23e' : '#ffffff'}); }
@@ -878,7 +901,7 @@ function checkFull() {                                  // warn once per game, f
 }
 const fatness = () => Math.min(13, Math.ceil(treats < 9 ? treats : 8 + (treats - 8) / 2));   // extra pixels round the belt
 function update(dt, t) {
-  updateHerd(dt); updateFlight(dt);
+  updateHerd(dt); updateFlight(dt); updateDrift(dt);
   const want = won || doomed ? 0 : (keys.right - keys.left) * SPEED;
   if (want || jumpAsked > t) moving = true;
   if (moving && !won) clock += dt;
@@ -926,7 +949,7 @@ function update(dt, t) {
 function puff(n) { for (let i = 0; i < n; i++) puffs.push({x: elf.x + (Math.random() - .5) * 14, y: elf.y - 1, vx: (Math.random() - .5) * 50, vy: -10 - Math.random() * 25, l: .4}); }
 
 const KICK = ['kickA', 'jump', 'kickB', 'jump'];            // leg kicks, looped until he lands
-const DIGITS = {'+': ['...','.#.','###','.#.','...'], 0: ['###','#.#','#.#','#.#','###'], 1: ['.#.','##.','.#.','.#.','###'], 2: ['###','..#','###','#..','###'], 5: ['###','#..','###','..#','###']};
+const DIGITS = {'+': ['...','.#.','###','.#.','...'], 0: ['###','#.#','#.#','#.#','###'], 1: ['.#.','##.','.#.','.#.','###'], 2: ['###','..#','###','#..','###'], 3: ['###','..#','###','..#','###'], 5: ['###','#..','###','..#','###']};
 const STAR = ['......#......','.....###.....','.....###.....','#############','.###########.','..#########..','...#######...','...#######...','..####.####..','..##.....##..'];
 function draw(t) {
   const rise = Math.round(22 - H - cam), top = Math.round(cam);   // rise = how far the view has climbed
@@ -948,9 +971,9 @@ function draw(t) {
   const flake = f => ctx.fillRect(Math.floor(f.x), Math.floor(f.y), f.z, f.z);
   flakes.forEach(f => f.z === 1 && flake(f));
   for (const p of level.list) if (p.y - top > -12 && p.y - top < H + 2) ctx.drawImage(p.img, p.x - 1, p.y - top - 1);
-  for (const q of level.toys) if (!taken.has(q.i) && q.y - top > -4 && q.y - top < H + 20) {
-    const im = TOYS[q.kind].img, bob = calm ? 0 : Math.round(Math.sin(t / 300 + q.i) * .9 + .9);
-    ctx.drawImage(im, q.x - (im.width >> 1), q.y - top - im.height - bob);
+  for (const q of level.toys) if (inPlay(q) && q.y - top > -4 && q.y - top < H + 30) {
+    const im = TOYS[q.kind].img, bob = calm || q.float ? 0 : Math.round(Math.sin(t / 300 + q.i) * .9 + .9);
+    if (q.x !== undefined) ctx.drawImage(im, q.x - (im.width >> 1), q.y - top - im.height - bob);
   }
   const s = level.goal, held = won && !dead;             // once grabbed, he carries it over his head
   const sx = Math.round(held ? elf.x : s.x + s.w / 2) - 6, sy = held ? Math.round(elf.y) - top - 44 : s.y - top - STAR_LOW - 10 + (calm ? 0 : Math.round(Math.sin(t / 350) * 2));
@@ -963,7 +986,7 @@ function draw(t) {
   if (dead) ctx.drawImage(flat, Math.round(elf.x) - 16, Math.round(elf.y) - top - flat.height + 2);
   else ctx.drawImage(sprite(pose, t % 3400 < 130 ? 1 : 0, elf.flip, fatness()), Math.round(elf.x) - 11 - PAD, Math.round(elf.y) - top - SH + 2 - (pose === 'pass' ? 1 : 0));
   puffs.forEach(p => { ctx.fillStyle = p.c || '#ffffff'; ctx.fillRect(Math.floor(p.x), Math.floor(p.y) - top, 2, 2); });
-  pops.forEach(p => [...p.text].forEach((ch, n) => DIGITS[ch].forEach((row, j) => [...row].forEach((c, i) => {
+  pops.forEach(p => [...p.text].forEach((ch, n) => (DIGITS[ch] || []).forEach((row, j) => [...row].forEach((c, i) => {
     if (c !== '#') return; const x = Math.round(p.x) - p.text.length * 4 + n * 8 + i * 2, y = Math.round(p.y) - top + j * 2;
     ctx.fillStyle = '#1b1430'; ctx.fillRect(x + 1, y + 1, 2, 2); ctx.fillStyle = '#ffd23e'; ctx.fillRect(x, y, 2, 2);
   }))));

@@ -13,7 +13,8 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 
 - Every game builds a new random climb, 8 to 12 screens tall.
 - Teddy bears are worth 100 points, footballs 50, and the hidden game console 250.
-- Pie, cocoa and cookies make the elf fatter and weaken his jump. Eat too many and he can't reach the star.
+- Two wrapped gifts float down by parachute between screens 4 and 8, worth 350 each.
+- Pie, cocoa, cookies and the parachuting pretzel make the elf fatter and weaken his jump. Eat too many and he can't reach the star.
 - Fall more than a whole screen, or run out of time, and he goes splat.
 - Each second left when he touches the star adds 4 points.
 - The top 3 scores are saved with your initials. Tap the trophy to see them.

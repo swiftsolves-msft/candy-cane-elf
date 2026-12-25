@@ -4,7 +4,7 @@ const { TableClient } = require('@azure/data-tables');
 const { DefaultAzureCredential } = require('@azure/identity');
 const { randomUUID } = require('node:crypto');
 
-const SIZE = 3, MAX_SCORE = 2000;                       // 2000 is just above the most one game can give
+const SIZE = 3, MAX_SCORE = 2700;                       // just above the most one game can give
 const PARTITION = 'top';
 
 // In Azure the function signs in as itself (managed identity), so there is no key to store or leak.
