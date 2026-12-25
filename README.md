@@ -16,6 +16,24 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - Pie, cocoa and cookies make the elf fatter and weaken his jump. Eat too many and he can't reach the star.
 - Fall more than a whole screen, or run out of time, and he goes splat.
 - Each second left when he touches the star adds 4 points.
-- The top 3 scores are saved with your initials, in the browser you play in.
+- The top 3 scores are saved with your initials. Tap the trophy to see them.
 
-Everything is in `index.html`, with no build step. Art, sounds and music are generated in code.
+The game is all in `index.html`, with no build step. Art, sounds and music are generated in code.
+
+## Shared leaderboard
+
+Without any setup, scores stay in each player's browser. To share one top 3 between all players:
+
+1. Open [Azure Cloud Shell](https://shell.azure.com) in Bash mode and run:
+
+   ```bash
+   git clone https://github.com/swiftsolves-msft/candy-cane-elf && bash candy-cane-elf/deploy.sh
+   ```
+
+2. Put the address it prints into `SCORES_URL` in `index.html`.
+
+The game calls a small Azure Function (`api/`), and the function reads and writes an Azure Storage table with its own managed identity. There are no storage keys: `infra/main.bicep` turns key access off. Don't put a storage key in `index.html` or build one in from GitHub secrets, because everything GitHub Pages serves is public.
+
+The API can't tell a real score from a made-up one under the limit. Delete unwanted rows from the `scores` table in the Azure portal.
+
+To remove everything: `az group delete --name candy-cane-elf`

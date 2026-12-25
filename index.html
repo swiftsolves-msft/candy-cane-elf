@@ -778,30 +778,30 @@ function end(splat) {
   if (splat) showResult(true, 1100); else count = {left: Math.max(0, Math.ceil(LIMIT - clock)), wait: .8, due: 0};
 }
 /* ---------- Top 3: shared by every player once SCORES_URL is set, otherwise kept in this browser ---------- */
-const SCORES_URL = '';                                  // Firebase Realtime Database address; its rules are in database.rules.json
+const SCORES_URL = '';                                  // address of the scores API in the api folder, printed by deploy.sh. It is public: never put a storage key here
 const TOP_KEY = 'candy-cane-elf-top3', TOP_SIZE = 3;
 let top3 = [], fresh = null, shared = false;            // fresh = the entry just added, highlighted; shared = the list came from the server
 let loading = null, paused = false;
 const ask = (path, options = {}) => {
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 6000);
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
   return fetch(SCORES_URL.replace(/\/+$/, '') + path, {...options, signal: stop.signal}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).finally(() => clearTimeout(timer));
 };
-const tidy = list => list.filter(e => e && /^[A-Z]{3}$/.test(e.name) && Number.isFinite(e.score) && e.score > 0).sort((a, b) => b.score - a.score || (a.at || 0) - (b.at || 0)).slice(0, TOP_SIZE);
+const tidy = list => list.filter(e => e && /^[A-Z]{3}$/.test(e.name) && Number.isFinite(e.score) && e.score > 0).sort((a, b) => b.score - a.score).slice(0, TOP_SIZE);
 function loadLocal() {
   shared = false;
   try { const saved = JSON.parse(localStorage.getItem(TOP_KEY)); if (Array.isArray(saved)) top3 = tidy(saved); } catch {}   // storage blocked: the list lasts until the page closes
 }
 function loadTop() {
   if (!SCORES_URL) { loadLocal(); return Promise.resolve(); }
-  return loading ??= ask('/scores.json?orderBy=%22score%22&limitToLast=10')
-    .then(all => { top3 = tidy(Object.entries(all || {}).map(([id, e]) => ({...e, id}))); shared = true; }, () => { if (!shared) loadLocal(); shared = false; })
+  return loading ??= ask('/api/scores')
+    .then(all => { top3 = tidy(all.top); shared = true; }, () => { if (!shared) loadLocal(); shared = false; })
     .finally(() => { loading = null; });
 }
 const isRecord = points => points > 0 && (top3.length < TOP_SIZE || points > top3[TOP_SIZE - 1].score);
 async function addRecord(name, points) {
   if (SCORES_URL) {
-    const {name: id} = await ask('/scores.json', {method: 'POST', body: JSON.stringify({name, score: points, at: {'.sv': 'timestamp'}})});
-    fresh = id; top3 = tidy([...top3, {id, name, score: points, at: Date.now()}]); return loadTop();
+    const all = await ask('/api/scores', {method: 'POST', body: JSON.stringify({name, score: points})});
+    fresh = all.id; top3 = tidy(all.top); shared = true; return;
   }
   loadLocal(); fresh = 'new';                           // another tab may have saved a score meanwhile
   top3 = tidy([...top3.map(({name, score}) => ({name, score})), {id: 'new', name, score: points}]);
@@ -839,7 +839,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && paused) openBoard(f
 function showResult(splat, delay) {
   const g = game, ready = loadTop();
   setTimeout(async () => {
-    await ready;
+    await Promise.race([ready, new Promise(go => setTimeout(go, 2500))]);   // a slow server can't hold up the result
     if (!won || g !== game) return;
     el('result').textContent = splat ? 'Splat!' : 'You reached the star!';
     el('final').textContent = `Score ${score}`;
@@ -991,6 +991,7 @@ document.addEventListener('visibilitychange', letGo);
 let last = 0;
 function frame(t) { const dt = Math.max(0, Math.min(.033, (t - last) / 1000)); last = t; if (!paused) update(dt, t); draw(t); requestAnimationFrame(frame); }
 function start(saved) {
+  loadTop();                                            // also wakes the scores API, so it is quick by the end of the climb
   resize();
   if (saved && saved.seed && !saved.won) {              // the page was refreshed mid-climb: carry on
     newGame(saved.seed); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); showToys(); warned = !!saved.warned; setTimeout(checkFull);
