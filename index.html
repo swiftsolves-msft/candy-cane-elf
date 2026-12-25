@@ -490,7 +490,7 @@ function placeToys(seed, screens, goalY, list) {
 const SPEED = 78, GRAVITY = 520, JUMP = 215, MAXFALL = 260;
 const TREAT = .02;                                      // share of his jump lost with each pie or cocoa
 const FLOAT = .03;                                      // share of normal gravity lost with each screen climbed
-const ICY_SCREENS = 2, ICE_GRIP = 6.5, GRIP = 14;       // the last screens are icy: less grip means a longer skid
+const ICY_SCREENS = 2, ICE_START = 6.5, ICE_STOP = 4.2, GRIP = 14;   // the last screens are icy: less grip to stop or turn means a longer skid
 const BONUS_AFTER = 8;                                  // the console and cookie appear above this screen
 const LEVEL = {
   screens: [8, 12],                                     // length of a climb
@@ -928,7 +928,7 @@ function update(dt, t) {
   if (clock >= LIMIT && !won && !doomed) doom();
   if (count) runBonus(dt);
   const icy = elf.floor && elf.on && elf.on.ice;
-  elf.vx += (want - elf.vx) * Math.min(1, dt * (icy ? ICE_GRIP : GRIP));
+  elf.vx += (want - elf.vx) * Math.min(1, dt * (!icy ? GRIP : want && want * elf.vx >= 0 ? ICE_START : ICE_STOP));
   elf.skid = icy && Math.abs(elf.vx) > 12 && want * elf.vx <= 0;                     // sliding on after letting go or turning round
   if (elf.skid && Math.random() < dt * 40) puffs.push({x: elf.x, y: elf.y - 1, vx: -elf.vx * .3, vy: -15 - Math.random() * 20, l: .3, c: '#a8e0ff'});
   if (!want && Math.abs(elf.vx) < 2) elf.vx = 0;
