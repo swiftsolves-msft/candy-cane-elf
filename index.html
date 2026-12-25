@@ -24,7 +24,7 @@ h1{margin:0;font-size:24px;line-height:1.05;font-weight:700}
 #name{flex:1 0 calc(100% - 140px)}
 @media(min-width:680px){header{flex-wrap:nowrap;gap:24px}#name{flex:1}#score{flex:none}header #new{order:1}}
 header #new{width:auto;height:44px;padding:0 14px;font-size:16px;flex:none;touch-action:manipulation}
-#win{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(320px,calc(100% - 32px));padding:20px;border-radius:12px;background:#a3152a;box-shadow:0 0 0 4px #fff;text-align:center}
+#win{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(320px,calc(100% - 32px));padding:20px;border-radius:12px;background:#a3152a;box-shadow:0 0 0 4px #fff;text-align:center;max-height:calc(100% - 32px);overflow-y:auto}
 #win.high{top:16px;bottom:auto}
 header #sound,header #music{width:44px;height:44px;flex:none;background:#7d0f20;color:#ffd23e;box-shadow:none;touch-action:manipulation}
 button .off{display:none}
@@ -39,6 +39,21 @@ button[aria-pressed=false] .off{display:block}
 #win h2{margin:0;font-size:28px;line-height:1.1}
 #win p{margin:4px 0 14px}
 #win #final{margin:8px 0 0;font-size:24px;font-weight:700;color:#ffd23e}
+#record label{display:block;margin-bottom:8px;color:#ffd23e}
+#record div{display:flex;gap:10px;margin-bottom:4px}
+#record input{flex:1;height:52px;border:0;border-radius:10px;background:#1b1430;color:#fff;font:700 30px "Pixelify Sans",ui-monospace,monospace;text-align:center;text-transform:uppercase;letter-spacing:.25em;padding-left:.25em;-webkit-user-select:text;user-select:text}
+#record input::placeholder{color:#7f789a}
+#record input:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
+#win #save{height:52px;width:96px;background:#ffd23e;color:#3d2600;touch-action:manipulation}
+#save:disabled{opacity:.5;cursor:default}
+#record[hidden],#board[hidden],#again[hidden]{display:none}
+#board{margin-bottom:16px;padding:10px 14px;border-radius:10px;background:#7d0f20}
+#board h3{margin:0 0 4px;font-size:18px}
+#board ol{margin:0;padding:0;list-style:none}
+#board li{display:flex;gap:12px;padding:2px 6px;border-radius:6px;font-size:20px}
+#board li b{flex:1;text-align:left;letter-spacing:.12em}
+#board li.new{background:#ffd23e;color:#3d2600}
+@media(max-height:640px){#win{padding:12px 16px}#win h2{font-size:22px}#win #final{margin-top:2px;font-size:20px}#tally{display:none}#board{margin:8px 0;padding:6px 14px}#board h3{font-size:16px}#board li{font-size:17px;padding-block:0}#win #again{height:46px}}
 main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulation}
 </style>
 <header>
@@ -56,6 +71,11 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
     <h2 id="result">You reached the star!</h2>
     <p id="final"></p>
     <p id="tally"></p>
+    <form id="record" hidden>
+      <label for="initials">New record! Your initials</label>
+      <div><input id="initials" maxlength="3" placeholder="AAA" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="save" disabled>Save</button></div>
+    </form>
+    <section id="board" aria-labelledby="board-title"><h3 id="board-title">Top 3</h3><ol id="top"></ol></section>
     <button id="again">Play again</button>
   </section>
 </main>
@@ -746,6 +766,35 @@ function end(splat) {
   else for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; puffs.push({x: elf.x, y: elf.y - 44, vx: Math.cos(a) * (30 + i % 4 * 18), vy: Math.sin(a) * (30 + i % 3 * 18), l: 1 + i % 5 * .15, c: ['#ffd23e','#ffffff','#ff4d5e'][i % 3]}); }
   if (splat) showResult(true, 1100); else count = {left: Math.max(0, Math.ceil(LIMIT - clock)), wait: .8, due: 0};
 }
+/* ---------- Top 3, kept in this browser ---------- */
+const TOP_KEY = 'candy-cane-elf-top3', TOP_SIZE = 3;
+let top3 = [], fresh = null;                            // fresh = the entry just added, shown highlighted
+function loadTop() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(TOP_KEY));
+    if (Array.isArray(saved)) top3 = saved.filter(e => e && /^[A-Z]{3}$/.test(e.name) && Number.isFinite(e.score) && e.score > 0).sort((a, b) => b.score - a.score).slice(0, TOP_SIZE);
+  } catch {}                                            // storage blocked: the list lasts until the page closes
+}
+const isRecord = points => points > 0 && (top3.length < TOP_SIZE || points > top3[TOP_SIZE - 1].score);
+function addRecord(name, points) {
+  loadTop();                                            // another tab may have saved a score meanwhile
+  fresh = {name, score: points}; top3 = [...top3, fresh].sort((a, b) => b.score - a.score).slice(0, TOP_SIZE);
+  try { localStorage.setItem(TOP_KEY, JSON.stringify(top3)); } catch {}
+}
+function showTop() {
+  el('top').replaceChildren(...Array.from({length: TOP_SIZE}, (_, i) => {
+    const e = top3[i], li = document.createElement('li'), name = document.createElement('b');
+    name.textContent = e ? e.name : '---'; li.append(`${i + 1}.`, name, e ? String(e.score) : '0'); if (e && e === fresh) li.className = 'new';
+    return li;
+  }));
+}
+function askInitials(on) { el('record').hidden = !on; el('board').hidden = el('again').hidden = on; }
+el('initials').addEventListener('keydown', e => { if (e.repeat && e.key.length === 1) e.preventDefault(); });   // a walk key still held down is not a letter
+el('initials').addEventListener('input', e => { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); if (v !== e.target.value) e.target.value = v; el('save').disabled = v.length < 3; });
+el('record').addEventListener('submit', e => {
+  e.preventDefault(); const name = el('initials').value; if (!won || el('record').hidden || !/^[A-Z]{3}$/.test(name)) return;
+  addRecord(name, score); el('initials').blur(); showTop(); askInitials(false); play('powerup'); el('again').focus({preventScroll: true});
+});
 function showResult(splat, delay) {
   const g = game;
   setTimeout(() => {
@@ -753,7 +802,10 @@ function showResult(splat, delay) {
     el('result').textContent = splat ? 'Splat!' : 'You reached the star!';
     el('final').textContent = `Score ${score}`;
     el('tally').textContent = doomed ? 'Time ran out before he reached the star.' : splat ? 'You fell more than a whole screen.' : `Includes a time bonus of ${bonus}.`;
-    el('win').className = splat ? 'high' : ''; el('win').hidden = false; el('again').focus({preventScroll: true});
+    loadTop(); fresh = null; showTop();
+    const record = isRecord(score); askInitials(record); el('initials').value = ''; el('save').disabled = true;
+    el('win').className = splat || record ? 'high' : ''; el('win').hidden = false;   // up high, a phone keyboard can't cover the box
+    el(record ? 'initials' : 'again').focus({preventScroll: true});
   }, delay);
 }
 const screenNow = () => Math.max(0, Math.min(level.screens - 1, Math.floor(-elf.y / level.H)));   // 0 on the first screen

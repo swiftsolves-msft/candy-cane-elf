@@ -16,5 +16,6 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - Pie, cocoa and cookies make the elf fatter and weaken his jump. Eat too many and he can't reach the star.
 - Fall more than a whole screen, or run out of time, and he goes splat.
 - Each second left when he touches the star adds 4 points.
+- The top 3 scores are saved with your initials, in the browser you play in.
 
 Everything is in `index.html`, with no build step. Art, sounds and music are generated in code.
