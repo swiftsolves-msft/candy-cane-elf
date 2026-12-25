@@ -454,14 +454,14 @@ const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f
 const TOYS = [
   {name: 'teddy bears', sound: 'squeeze', points: 100, art: ['.bb.....bb.','bbbbbbbbbbb','.bbbbbbbbb.','.bbEbbbEbb.','.bblllllbb.','.bbllEllbb.','..brrrrrb..','.bbblllbbb.','bbblllllbbb','.bbblllbbb.','.lbb...bbl.']},
   {name: 'footballs', sound: 'whistle', points: 50, art: ['....ooooo....','..ooooooooo..','.owoowowoowo.','oowowwwwwowoo','dowoowowoowod','.dwooooooowd.','..ddooooodd..','....ddddd....']},
-  {name: 'hot cocoa mugs', sound: 'slurp', treat: 1, art: ['..ww.ww.....','.cwwcwwcc...','mmmmmmmmm...','mmmmmmmmmmm.','mmwmmmwmm.mm','mmmwmwmmm..m','mmmmwmmmm.mm','mmmmmmmmmmm.','nmmmmmmmm...','.nnnnnnn....']},
-  {name: 'slices of pumpkin pie', sound: 'munch', treat: 1, art: ['......ww.....','.....wwww.tt.','...PPwwwwPttt','.PPPPPPPPPttt','PPPPPPPPPPttt','qqqqqqqqqqutt','.qqqqqqqqquut','..uuuuuuuuuu.']},
+  {name: 'hot cocoa mugs', sound: 'slurp', treat: 1, slow: .01, art: ['..ww.ww.....','.cwwcwwcc...','mmmmmmmmm...','mmmmmmmmmmm.','mmwmmmwmm.mm','mmmwmwmmm..m','mmmmwmmmm.mm','mmmmmmmmmmm.','nmmmmmmmm...','.nnnnnnn....']},
+  {name: 'slices of pumpkin pie', sound: 'munch', treat: 1, slow: .01, art: ['......ww.....','.....wwww.tt.','...PPwwwwPttt','.PPPPPPPPPttt','PPPPPPPPPPttt','qqqqqqqqqqutt','.qqqqqqqqquut','..uuuuuuuuuu.']},
   // the two one-offs on the bonus ledge; a cookie weighs as much as three treats, so it costs .06 of his jump
   {name: 'game console', sound: 'powerup', points: 250, edge: '#c3c9d6', art: ['....GGGGGGGGG....','...GGkGGGGGwGG...','...GkkkGGGwGwG...','...GGkGGGGGwGG...','...GG..GGG..GG...','kkkkkkkkkkkkkkkkk','kGGGGGGGGGGGGGGGk','kkkKKKKKKKKKkkrkk','kkkkkkkkkkkkkkkkk','.DDD.........DDD.']},
-  {name: 'chocolate chip cookie', sound: 'munch', treat: 3, art: ['...CCCC...','.CCCcCCCC.','.CcCCCCcC.','CCCCCcCCCC','CCcCCCCCCS','CCCCCCcCcS','.CCcCCCCS.','.SCCCCcSS.','...SSSS...']},
+  {name: 'chocolate chip cookie', sound: 'munch', treat: 3, slow: .02, art: ['...CCCC...','.CCCcCCCC.','.CcCCCCcC.','CCCCCcCCCC','CCcCCCCCCS','CCCCCCcCcS','.CCcCCCCS.','.SCCCCcSS.','...SSSS...']},
   // these two drift down by parachute; the pretzel weighs the same as the cookie
   {name: 'wrapped gift', sound: 'powerup', points: 350, art: ['......rrrwwwrrr......','...rrrrrwwwwwrrrrr...','..wrrrrrwwwwwrrrrrw..','.wwrrrrrwwwwwrrrrrww.','.wwrrrrrwwwwwrrrrrww.','.ww..rr..www..rr..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','......YY.YYY.YY......','.......YYYYYYY.......','....VVVVVYYYVVVVV....','....VVVVVYYYVVVVV....','....vvvvvYYYvvvvv....','.....VVVVYYYVVVV.....','.....VVVVYYYVVVV.....','.....YYYYYYYYYYY.....','.....VVVVYYYVVVV.....','.....vvvvYYYvvvv.....']},
-  {name: 'pretzel', sound: 'munch', treat: 3, art: ['......mmmwwwmmm......','...mmmmmwwwwwmmmmm...','..wmmmmmwwwwwmmmmmw..','.wwmmmmmwwwwwmmmmmww.','.wwmmmmmwwwwwmmmmmww.','.ww..mm..www..mm..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','......ppp...ppp......','.....ppwpp.ppwpp.....','....pp...ppp...pp....','....pw..pp.pp..wp....','....pp.pp...pp.pp....','.....ppwp...pwpp.....','......ppp...ppp......','.....pp.ppwpp.pp.....','........ppppp........']}
+  {name: 'pretzel', sound: 'munch', treat: 3, slow: .02, art: ['......mmmwwwmmm......','...mmmmmwwwwwmmmmm...','..wmmmmmwwwwwmmmmmw..','.wwmmmmmwwwwwmmmmmww.','.wwmmmmmwwwwwmmmmmww.','.ww..mm..www..mm..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','......ppp...ppp......','.....ppwpp.ppwpp.....','....pp...ppp...pp....','....pw..pp.pp..wp....','....pp.pp...pp.pp....','.....ppwp...pwpp.....','......ppp...ppp......','.....pp.ppwpp.pp.....','........ppppp........']}
 ];
 const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7;
 for (const toy of TOYS) {
@@ -490,6 +490,7 @@ function placeToys(seed, screens, goalY, list) {
 const SPEED = 78, GRAVITY = 520, JUMP = 215, MAXFALL = 260;
 const TREAT = .02;                                      // share of his jump lost with each pie or cocoa
 const FLOAT = .03;                                      // share of normal gravity lost with each screen climbed
+const ICY_SCREENS = 2, ICE_GRIP = 6.5, GRIP = 14;       // the last screens are icy: less grip means a longer skid
 const BONUS_AFTER = 8;                                  // the console and cookie appear above this screen
 const LEVEL = {
   screens: [8, 12],                                     // length of a climb
@@ -567,6 +568,7 @@ function makeLevel(seed, W, H) {
     const at = d => ledge.side < 0 ? ledge.x + ledge.w - d : ledge.x + d;
     toys.push({i: 1001, kind: COOKIE, x: at(18), y: ledge.y}, {i: 1000, kind: CONSOLE, x: at(ledge.w - 8), y: ledge.y});
   }
+  for (const p of list) p.ice = p.y <= -(screens - ICY_SCREENS) * H;
   // parachutes: each opens above the view the first time he climbs past its height (counted in screens)
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
   toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)});
@@ -601,7 +603,7 @@ function cottage(g, x, y) {
   g.fillStyle = '#6b3040'; g.fillRect(x + 11, y - 16, 1, 9); g.fillRect(x + 6, y - 12, 11, 1);
 }
 function platformSprite(p, n) {
-  const c = layer(p.w + 2, 12), g = c.getContext('2d'), w = p.w;
+  const c = layer(p.w + 2, p.ice ? 20 : 12), g = c.getContext('2d'), w = p.w;
   g.fillStyle = '#1b1430'; g.fillRect(0, 1, w + 2, 9); g.fillRect(1, 0, w, 11);
   for (let j = 4; j < 10; j++) for (let i = 0; i < w; i++) {
     const on = (i + j) % 10 < 5;
@@ -609,6 +611,13 @@ function platformSprite(p, n) {
   }
   g.fillStyle = '#ffffff'; g.fillRect(1, 1, w, 3);
   for (let i = 1; i < w - 3; i += 5) { const d = Math.floor(rnd(i + n * 31) * 3); g.fillStyle = '#ffffff'; g.fillRect(1 + i, 4, 3, d); g.fillStyle = '#a9bfe6'; g.fillRect(1 + i, 4 + d, 3, 1); }
+  if (p.ice) {                                          // a glassy top and blue icicles underneath
+    g.fillStyle = '#c4ecff'; g.fillRect(1, 1, w, 2); g.fillStyle = '#ffffff'; for (let i = 3; i < w - 4; i += 9) g.fillRect(1 + i, 1, 4, 1);
+    for (let i = 1, k = 0; i < w - 2; i += 4 + (k++ % 2)) {
+      const long = 4 + Math.floor(rnd(i * 3 + n * 17) * 5);
+      for (let j = 0; j < long; j++) { const half = j < long * .4 ? 1 : 0; g.fillStyle = '#2f7fd6'; g.fillRect(2 + i - half, 11 + j, 1 + half * 2, 1); g.fillStyle = '#8fd6ff'; g.fillRect(2 + i - half, 11 + j, 1 + half, 1); }
+    }
+  }
   return c;
 }
 
@@ -711,7 +720,7 @@ function paint() {
 }
 
 /* ---------- Player ---------- */
-const elf = {x: 0, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0, step: 0, air: 0, tumble: 0};
+const elf = {x: 0, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0, step: 0, air: 0, tumble: 0, skid: false};
 const keys = {left: false, right: false};
 let taken = new Set();                                  // toys already collected this game
 let jumpAsked = 0, puffs = [], clock = 0, moving = false;
@@ -719,7 +728,7 @@ let won = false, dead = false;                          // won = game over eithe
 const LIMIT = 90, POINTS_PER_SECOND = 4;                // countdown in seconds, and what each second left is worth at the star
 let doomed = false;                                     // time ran out: he drops through everything to the snow
 let bonus = 0, count = null, game = 0, shownTime = '';
-let score = 0, treats = 0, pops = [];
+let score = 0, treats = 0, slowed = 0, pops = [];
 const over = p => elf.x > p.x - 4 && elf.x < p.x + p.w + 4;
 const camGoal = () => Math.max(level.top, Math.min(22 - H, elf.y - H * .58));
 const el = id => document.getElementById(id);
@@ -749,8 +758,8 @@ function settle() {
   elf.on = p; elf.y = p.y; elf.x = p.x + p.w / 2; elf.floor = true; elf.vy = 0; elf.from = elf.y;
 }
 function showToys() {
-  score = bonus; treats = 0;
-  for (const q of level.toys) if (taken.has(q.i)) { score += TOYS[q.kind].points || 0; treats += TOYS[q.kind].treat || 0; }
+  score = bonus; treats = slowed = 0;
+  for (const q of level.toys) if (taken.has(q.i)) { score += TOYS[q.kind].points || 0; treats += TOYS[q.kind].treat || 0; slowed += TOYS[q.kind].slow || 0; }
   el('score').textContent = `Score ${score}`;
 }
 const DRIFT_SPEED = 21;
@@ -876,6 +885,7 @@ function showResult(splat, delay) {
 const screenNow = () => Math.max(0, Math.min(level.screens - 1, Math.floor(-elf.y / level.H)));   // 0 on the first screen
 const gravityAt = y => 1 - FLOAT * Math.max(0, Math.min(level.screens - 1, Math.floor(-y / level.H)));   // 1 at the start
 const gravity = () => gravityAt(elf.y);
+const walkSpeed = () => SPEED * Math.max(.6, 1 - slowed);   // each bite takes a share of his walking speed too
 const jumpPower = () => Math.max(.2, 1 - TREAT * treats);   // the fatter he is, the lower he jumps
 // Can he still get to the star? Follows every hop and safe drop from where he stands, using his current jump.
 function canFinish() {
@@ -888,7 +898,7 @@ function canFinish() {
       const share = h > 0 && q.y < line ? (line - q.y) / h : 0;                 // part of the hop that is in the next, lighter screen
       const G = GRAVITY * (low * (1 - share) + high * share), root = v * v - 2 * G * (h + .5);
       if (h < -level.H || root < 0) continue;
-      if (between(p, q) <= Math.min(h < 0 ? 60 : LEVEL.gap + 8, SPEED * ((v + Math.sqrt(root)) / G - .07))) { seen.add(q); todo.push(q); }
+      if (between(p, q) <= Math.min(h < 0 ? 60 : LEVEL.gap + 8, walkSpeed() * ((v + Math.sqrt(root)) / G - .07))) { seen.add(q); todo.push(q); }
     }
   }
   return false;
@@ -912,12 +922,15 @@ const TURN = Math.PI / 4, TURN_EVERY = .5;              // an eighth of a turn, 
 const turns = () => elf.tumble > 0 ? 1 + Math.floor(elf.tumble / TURN_EVERY) : 0;
 function update(dt, t) {
   updateHerd(dt); updateFlight(dt); updateDrift(dt);
-  const want = won || doomed ? 0 : (keys.right - keys.left) * SPEED;
+  const want = won || doomed ? 0 : (keys.right - keys.left) * walkSpeed();
   if (want || jumpAsked > t) moving = true;
   if (moving && !won) clock += dt;
   if (clock >= LIMIT && !won && !doomed) doom();
   if (count) runBonus(dt);
-  elf.vx += (want - elf.vx) * Math.min(1, dt * 14);
+  const icy = elf.floor && elf.on && elf.on.ice;
+  elf.vx += (want - elf.vx) * Math.min(1, dt * (icy ? ICE_GRIP : GRIP));
+  elf.skid = icy && Math.abs(elf.vx) > 12 && want * elf.vx <= 0;                     // sliding on after letting go or turning round
+  if (elf.skid && Math.random() < dt * 40) puffs.push({x: elf.x, y: elf.y - 1, vx: -elf.vx * .3, vy: -15 - Math.random() * 20, l: .3, c: '#a8e0ff'});
   if (!want && Math.abs(elf.vx) < 2) elf.vx = 0;
   if (want) elf.flip = want < 0 ? 1 : 0;
   elf.x = Math.max(10 + fatness() / 2, Math.min(W - 10 - fatness() / 2, elf.x + elf.vx * dt));
@@ -981,7 +994,7 @@ function draw(t) {
   ctx.fillStyle = '#ffffff';
   const flake = f => ctx.fillRect(Math.floor(f.x), Math.floor(f.y), f.z, f.z);
   flakes.forEach(f => f.z === 1 && flake(f));
-  for (const p of level.list) if (p.y - top > -12 && p.y - top < H + 2) ctx.drawImage(p.img, p.x - 1, p.y - top - 1);
+  for (const p of level.list) if (p.y - top > -20 && p.y - top < H + 2) ctx.drawImage(p.img, p.x - 1, p.y - top - 1);
   for (const q of level.toys) if (inPlay(q) && q.y - top > -4 && q.y - top < H + 30) {
     const im = TOYS[q.kind].img, bob = calm || q.float ? 0 : Math.round(Math.sin(t / 300 + q.i) * .9 + .9);
     if (q.x !== undefined) ctx.drawImage(im, q.x - (im.width >> 1), q.y - top - im.height - bob);
@@ -993,7 +1006,7 @@ function draw(t) {
   const up = Math.min(6, Math.floor((below - elf.y) / 10));
   ctx.fillStyle = '#a9bfe6'; ctx.fillRect(Math.round(elf.x) - 7 + up, below - top - (below ? 0 : 1), 14 - up * 2, 2);
   const walking = elf.floor && Math.abs(elf.vx) > 8;
-  const pose = !elf.floor ? KICK[Math.floor(elf.air / .08) % 4] : walking ? (Math.floor(elf.step / 8) % 2 ? 'pass' : 'stride') : 'stand';
+  const pose = !elf.floor ? KICK[Math.floor(elf.air / .08) % 4] : elf.skid ? 'stride' : walking ? (Math.floor(elf.step / 8) % 2 ? 'pass' : 'stride') : 'stand';
   if (dead) ctx.drawImage(flat, Math.round(elf.x) - 16, Math.round(elf.y) - top - flat.height + 2);
   else if (turns()) {                                   // tumbling: spin the whole elf about his middle
     ctx.save(); ctx.imageSmoothingEnabled = false;
