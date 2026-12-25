@@ -158,6 +158,8 @@ const LEGS = {
   pass:  ['.......TTTTTT.......','........TTTT........','........TTTT........','........FFFF.F......','.......FFFFFFF......','.......fffffff......'],
   kickA: ['......TTT..TTTT.....','.....TT......TTT.F..','...FTT........TFFF..','...FFF.........fff..','...ff...............','....................'],
   kickB: ['.......TTTTTTT......','.......TT...TT......','.......TT..TT.......','.......TT..FF.F.....','.......FF.FFFFF.....','......FFFF.fff......'],
+  rideA: ['......TTTTTTT.......','......TTTT.TT.......','........TT.TT.......','........TT.FFF......','........FFF.ff......','........fff.........'],
+  rideB: ['......TTTTTTTT......','......TTT...TT......','.......TT...TT......','.......FFF..FFF.....','.......fff..fff.....','....................'],
   jump:  ['......TTT..TTT......','......TT....TT......','......FF.F..FF.F....','.....FFFFF.FFFFF....','.....fffff.fffff....','....................']
 };
 const PAD = 10, SW = 22 + PAD * 2, SH = 33;                // sprite size with its outline and room for a belly
@@ -173,8 +175,10 @@ function fatten(rows, fat) {
   });
 }
 
-function makeSprite(legs, blink, flip, fat) {
-  const rows = fatten(BODY.concat(legs), fat), c = document.createElement('canvas');
+// Working out, his arms are drawn separately so they can reach the bars
+const ARMLESS = BODY.map((row, y) => y >= 18 && y <= 22 ? [...row].map((k, x) => x < 6 || x > 13 ? '.' : k).join('') : row);
+function makeSprite(legs, blink, flip, fat, body = BODY) {
+  const rows = fatten(body.concat(legs), fat), c = document.createElement('canvas');
   c.width = SW; c.height = SH;
   const g = c.getContext('2d');
   const px = (x, y, col) => { g.fillStyle = col; g.fillRect(flip ? SW - 1 - x : x, y, 1, 1); };
@@ -189,7 +193,7 @@ function makeSprite(legs, blink, flip, fat) {
   return c;
 }
 const cache = {};
-const sprite = (pose, blink, flip, fat) => cache[[pose, blink, flip, fat]] ??= makeSprite(LEGS[pose], blink, flip, fat);
+const sprite = (pose, blink, flip, fat) => cache[[pose, blink, flip, fat]] ??= pose === 'lift' ? makeSprite(LEGS.stand, blink, flip, fat, ARMLESS) : makeSprite(LEGS[pose], blink, flip, fat, pose.startsWith('ride') ? ARMLESS : BODY);
 
 // Cartoon splat: the elf squashed into a pancake
 const SPLAT = ['HHHHHH','WW.HHHHHHHHHH...','WWWWWWWWWWWWWWWWWW','SSSSESESSSSSSESESSSS','SSSSSESSSSSSSSESSSSS','SSSSESESSMMSSESESSSS','GGGGGGGGGGGGGGGGGGGGGGGG','GGKKKKKKKKKYYYYKKKKKKKKKGG','FFFFGGGGGGGGGGGGGGGGGGGGGGFFFF'];
@@ -486,8 +490,9 @@ const TOYS = [
   {name: 'hot dog', sound: 'munch', treat: 3, slow: .02, art: ['...ttttttttttt...','.ttttttttttttttt.','hhhYYhhhYYhhhYYhh','hhYhhYhYhhYhYhhYh','HYhhhhYhhhhYhhhYH','.ttttttttttttttt.','.utttttttttttttu.','..uuuuuuuuuuuuu..']},
   {name: 'axe guitar', sound: 'riff', points: 500, edge: '#1d1040', art: ['......zz.......','......zzz......','......zz.......','.......N.......','.......N.......','.......N.......','.......N.......','.......N.......','x......N......z','xxx....N....zzz','xxxxx..N..zzzzz','.xxxxxxNzzzzzz.','..xxxxwwwzzzz..','..xxxxxNzzzzz..','..xxxxwwwzzzz..','.xxxxxxwzzzzzz.','.xxxxx...zzzzz.','xxxx.......zzzz','xx...........zz']}
 ];
+const BIKE = {edge: '#c3c9d6', art: ['................GGG.....','...............G.k......','................kk......','................kk......','....kkkkkk......kk......','.....kkkk.......kk......','.......G.......kk.......','.......G.......kk.......','.......GrrrrrrrrDDDD....','.......Gr.....rDD..DD...','......rrr....rDD....DD..','......rr.r..r.D......D..','.....rr...rr..D......D..','.....rr...rr..D......D..','....rr........D......D..','....rr........DD....DD..','...rr..........DD..DD...','...rr...........DDDD....','..kkkkkkkkkkkkkkkkkkkk..']};
 const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9;
-for (const toy of TOYS) {
+for (const toy of [...TOYS, BIKE]) {
   const a = toy.art, w = a[0].length, c = toy.img = document.createElement('canvas'); c.width = w + 2; c.height = a.length + 2;
   const g = c.getContext('2d'), on = (x, y) => a[y] && a[y][x] && a[y][x] !== '.';
   for (let y = -1; y <= a.length; y++) for (let x = -1; x <= w; x++) {
@@ -607,10 +612,14 @@ function makeLevel(seed, W, H) {
     for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === p.y && toys[i].x >= p.x && toys[i].x <= p.x + p.w) toys.splice(i, 1);
     toys.push({i: 1002, kind: HOTDOG, x: left ? p.x + 5 : p.x + p.w - 5, y: p.y}, {i: 1003, kind: GUITAR, x: left ? p.x + p.w - 5 : p.x + 5, y: p.y});
   }
+  // the exercise bike: on a random roomy platform between screens 3 and 5
+  const gym = random(seed ^ 0x19c4e7b3), low = list.filter(p => !p.goal && !p.ledge && p.y < -2 * H - 20 && p.y > -5 * H), big = low.filter(p => p.w >= 30), spare = big.filter(p => !busy(p));
+  const gyms = spare.length ? spare : big.length ? big : low, spot = gyms[Math.floor(gym() * gyms.length)];
+  if (spot) for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === spot.y && toys[i].x >= spot.x && toys[i].x <= spot.x + spot.w) toys.splice(i, 1);
   // parachutes: each opens above the view the first time he climbs past its height (counted in screens)
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
   toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)});
-  return {seed, screens, H, W, top, goal, list, ledge, toys, storm: stormy};
+  return {seed, screens, H, W, top, goal, list, ledge, toys, storm: stormy, bike: spot ? {p: spot, x: Math.round(spot.x + spot.w / 2), y: spot.y} : null};
 }
 
 /* ---------- Scene ---------- */
@@ -790,6 +799,7 @@ let medal = null;                                       // the one won at the st
 const LIMIT = 90, POINTS_PER_SECOND = 10;                // countdown in seconds, and what each second left is worth at the star
 let doomed = false;                                     // time ran out: he drops through everything to the snow
 let bonus = 0, timeLeft = 0, count = null, game = 0, shownTime = '';
+let burned = {treats: 0, slow: 0}, work = null, bikeUsed = false, still = 0;   // work = the workout under way
 let score = 0, treats = 0, slowed = 0, pops = [];
 const over = p => elf.x > p.x - 4 && elf.x < p.x + p.w + 4;
 const camGoal = () => Math.max(level.top, Math.min(22 - H, elf.y - H * .58));
@@ -804,7 +814,7 @@ function newGame(seed = Math.floor(Math.random() * 2 ** 31)) {
   preview = location.hash === '#storm';
   level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
-  cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
+  cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; bikeUsed = false; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
   drift = {}; nextSong(); newHerd(); flight = -1; flown = false;
   taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
   el('win').hidden = el('full').hidden = true;
@@ -828,6 +838,7 @@ function settle() {
 function showToys() {
   score = bonus; treats = slowed = 0;
   for (const q of level.toys) if (taken.has(q.i)) { score += (TOYS[q.kind].points || 0) * boost(); treats += TOYS[q.kind].treat || 0; slowed += TOYS[q.kind].slow || 0; }
+  treats -= burned.treats; slowed = Math.max(0, slowed - burned.slow);
   el('score').textContent = `Score ${score}`;
 }
 const DRIFT_SPEED = 21;
@@ -855,7 +866,7 @@ function collect() {
   }
 }
 function doom() {
-  doomed = true; letGo(); el('full').hidden = true;
+  doomed = true; work = null; letGo(); el('full').hidden = true;
   elf.on = null; elf.floor = false; elf.from = elf.y; elf.vx = 0; elf.vy = -150;   // one last startled hop
 }
 // At the star: hold for a moment, then pour the remaining seconds into the score
@@ -963,7 +974,7 @@ const jumpPower = () => Math.max(.2, 1 - TREAT * boost() * treats);   // the fat
 function canFinish() {
   const v = JUMP * jumpPower(), snow = {x: 0, y: 0, w: W}, all = [snow, ...level.list], first = elf.on || snow, seen = new Set([first]), todo = [first];
   while (todo.length) {
-    const p = todo.pop(); if (p.goal) return true;
+    const p = todo.pop(); if (p.goal || (!bikeUsed && level.bike && p === level.bike.p && p.y < elf.y + level.H)) return true;   // a bike not far below can still save him
     for (const q of all) {
       if (seen.has(q)) continue;
       const h = p.y - q.y, line = Math.ceil(p.y / level.H) * level.H - level.H, low = gravityAt(p.y), high = gravityAt(q.y);
@@ -983,6 +994,48 @@ function checkFull() {                                  // warn once per game, f
 }
 const fatness = () => Math.min(storm() ? 20 : 13, boost() * Math.ceil(treats < 9 ? treats : 8 + (treats - 8) / 2));   // extra pixels round the belt
 // True while he is falling and whatever is under him now is too far down to survive. Steering over a safe platform rights him.
+/* The workout: stand still on the bike with some belly to lose. Five seconds of pedalling, five of weights; the clock keeps running */
+const WORKOUT = 10;
+function updateWorkout(dt) {
+  const b = level.bike;
+  if (!work) {
+    const on = b && !bikeUsed && !won && !doomed && treats > 0 && elf.floor && elf.on === b.p && Math.abs(elf.x - b.x) < 11 && !keys.left && !keys.right && Math.abs(elf.vx) < 15;
+    still = on ? still + dt : 0;
+    if (still < .3) return;
+    work = {time: 0, treats, slowed}; still = 0; jumpAsked = 0; elf.vx = 0; elf.flip = 0;
+  }
+  work.time += dt; elf.x = b.x; elf.vx = 0;
+  const left = Math.max(0, 1 - work.time / WORKOUT);
+  treats = work.treats * left; slowed = work.slowed * left;
+  if (Math.random() < dt * 7) puffs.push({x: elf.x - 2 + Math.random() * 8, y: elf.y - 36, vx: (Math.random() - .5) * 40, vy: -18, l: .5, c: '#8fd6ff'});   // sweat
+  if (left > 0) return;
+  burned.treats += work.treats; burned.slow += work.slowed; work = null; bikeUsed = true; jumpAsked = 0; showToys(); play('bell');
+}
+function line(x0, y0, x1, y1, color, size = 2) {        // a chunky pixel line, for arms
+  const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); ctx.fillStyle = color;
+  for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(mix(x0, x1, i / n)), Math.round(mix(y0, y1, i / n)), size, size);
+}
+function drawBike(top, spin) {
+  const b = level.bike, x = b.x - 13, y = b.y - top - BIKE.img.height + 1; ctx.drawImage(BIKE.img, x, y);
+  for (let k = 0; k < 2; k++) { const a = spin + k * Math.PI / 2; line(x + 18.5 - Math.cos(a) * 2.4, y + 13.5 - Math.sin(a) * 2.4, x + 18.5 + Math.cos(a) * 2.4, y + 13.5 + Math.sin(a) * 2.4, '#dfe4ee', 1); }
+}
+function drawWorkout(t, top) {
+  const x = Math.round(elf.x), y = Math.round(elf.y) - top, fat = fatness(), side = 5 + Math.round(fat * .3), blink = t % 3400 < 130 ? 1 : 0;
+  if (work.time < WORKOUT / 2) {
+    drawBike(top, t / 70); const bob = Math.floor(t / 140) % 2;
+    ctx.drawImage(sprite(bob ? 'rideA' : 'rideB', blink, 0, fat), x - 15 - PAD, y - 9 - SH + 2 - bob);
+    line(x + side - 4, y - 21 - bob, x + 4, y - 18, '#147033'); ctx.fillStyle = '#ffd0a6'; ctx.fillRect(x + 4, y - 19, 3, 3);
+  } else {
+    const up = (1 - Math.cos((work.time - WORKOUT / 2) * Math.PI * 1.6)) / 2, bar = Math.round(y - 17 - up * 20);   // four slow presses
+    ctx.drawImage(sprite('lift', blink, 0, fat), x - 11 - PAD, y - SH + 2);
+    for (const s of [-1, 1]) { line(x + s * side - 1, y - 14, x + s * (side + 4) - 1, bar, '#1b8a3b'); }
+    ctx.fillStyle = '#1b1430'; ctx.fillRect(x - 21, bar - 1, 42, 3); ctx.fillStyle = '#cdd3df'; ctx.fillRect(x - 20, bar, 40, 1);
+    for (const s of [-1, 1]) for (const [d, h, c] of [[15, 13, '#e0213b'], [19, 9, '#ffd23e']]) { const px = x + s * d - 1; ctx.fillStyle = '#1b1430'; ctx.fillRect(px - 1, bar - (h >> 1) - 1, 5, h + 2); ctx.fillStyle = c; ctx.fillRect(px, bar - (h >> 1), 3, h); }
+    for (const s of [-1, 1]) { ctx.fillStyle = '#ffd0a6'; ctx.fillRect(x + s * (side + 4) - 1, bar - 1, 3, 3); }
+  }
+  const done = Math.round(24 * work.time / WORKOUT);    // progress bar over his head
+  ctx.fillStyle = '#1b1430'; ctx.fillRect(x - 13, y - 58, 26, 5); ctx.fillStyle = '#4a4668'; ctx.fillRect(x - 12, y - 57, 24, 3); ctx.fillStyle = '#5fe07f'; ctx.fillRect(x - 12, y - 57, done, 3);
+}
 function headedForSplat() {
   if (elf.floor || won) return false;
   if (doomed) return true;
@@ -994,7 +1047,8 @@ const TURN = Math.PI / 4, TURN_EVERY = .5;              // an eighth of a turn, 
 const turns = () => elf.tumble > 0 ? 1 + Math.floor(elf.tumble / TURN_EVERY) : 0;
 function update(dt, t) {
   updateHerd(dt); updateFlight(dt); updateDrift(dt);
-  const want = won || doomed ? 0 : (keys.right - keys.left) * walkSpeed();
+  updateWorkout(dt);
+  const want = won || doomed || work ? 0 : (keys.right - keys.left) * walkSpeed();
   if (want || jumpAsked > t) moving = true;
   if (moving && !won) clock += dt;
   if (clock >= LIMIT && !won && !doomed) doom();
@@ -1007,7 +1061,7 @@ function update(dt, t) {
   if (want) elf.flip = want < 0 ? 1 : 0;
   elf.x = Math.max(10 + fatness() / 2, Math.min(W - 10 - fatness() / 2, elf.x + elf.vx * dt));
   elf.step += Math.abs(elf.vx) * dt;
-  if (!won && !doomed && jumpAsked > t && elf.floor) { elf.vy = -JUMP * jumpPower(); elf.floor = false; elf.on = null; elf.from = elf.y; jumpAsked = 0; puff(4); play('jump'); }
+  if (!won && !doomed && !work && jumpAsked > t && elf.floor) { elf.vy = -JUMP * jumpPower(); elf.floor = false; elf.on = null; elf.from = elf.y; jumpAsked = 0; puff(4); play('jump'); }
   if (elf.floor && elf.on && !over(elf.on)) { elf.floor = false; elf.on = null; elf.from = elf.y; elf.vy = 0; }   // walked off an edge
   elf.air = elf.floor ? 0 : elf.air + dt;
   elf.tumble = headedForSplat() ? elf.tumble + dt : 0;
@@ -1024,7 +1078,7 @@ function update(dt, t) {
       if (!won && (doomed || elf.y - elf.from > level.H)) end(true);          // fell more than a screen below where he left
     }
   }
-  if (!won && !doomed) {
+  if (!won && !doomed && !work) {
     collect();
     // the game is won by touching the star itself, which hangs a small jump above the last platform
     const g = level.goal;
@@ -1077,6 +1131,7 @@ function draw(t) {
     const im = TOYS[q.kind].img, bob = calm || q.float ? 0 : Math.round(Math.sin(t / 300 + q.i) * .9 + .9);
     if (q.x !== undefined) ctx.drawImage(im, q.x - (im.width >> 1), q.y - top - im.height - bob);
   }
+  if (level.bike && !bikeUsed && !work && level.bike.y - top > -4 && level.bike.y - top < H + 24) drawBike(top, .6);
   const s = level.goal, held = won && !dead;             // once grabbed, he carries it over his head
   const sx = Math.round(held ? elf.x : s.x + s.w / 2) - 6, sy = held ? Math.round(elf.y) - top - 44 : s.y - top - STAR_LOW - 10 + (calm ? 0 : Math.round(Math.sin(t / 350) * 2));
   if (sy < H) STAR.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') { ctx.fillStyle = i + j < 9 ? '#fff4cf' : j > 6 ? '#e0a512' : '#ffd23e'; ctx.fillRect(sx + i, sy + j, 1, 1); } }));
@@ -1085,7 +1140,8 @@ function draw(t) {
   ctx.fillStyle = '#a9bfe6'; ctx.fillRect(Math.round(elf.x) - 7 + up, below - top - (below ? 0 : 1), 14 - up * 2, 2);
   const walking = elf.floor && Math.abs(elf.vx) > 8;
   const pose = !elf.floor ? KICK[Math.floor(elf.air / .08) % 4] : elf.skid ? 'stride' : walking ? (Math.floor(elf.step / 8) % 2 ? 'pass' : 'stride') : 'stand';
-  if (dead) ctx.drawImage(flat, Math.round(elf.x) - 16, Math.round(elf.y) - top - flat.height + 2);
+  if (work) drawWorkout(t, top);
+  else if (dead) ctx.drawImage(flat, Math.round(elf.x) - 16, Math.round(elf.y) - top - flat.height + 2);
   else if (turns()) {                                   // tumbling: spin the whole elf about his middle
     ctx.save(); ctx.imageSmoothingEnabled = false;
     ctx.translate(Math.round(elf.x), Math.round(elf.y) - top - 16); ctx.rotate(turns() * TURN * (elf.flip ? -1 : 1));
@@ -1124,14 +1180,14 @@ function start(saved) {
   loadTop();                                            // also wakes the scores API, so it is quick by the end of the climb
   resize();
   if (saved && saved.seed && !saved.won) {              // the page was refreshed mid-climb: carry on
-    newGame(saved.seed); advise(false); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); showToys(); warned = !!saved.warned; setTimeout(checkFull);
+    newGame(saved.seed); advise(false); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); burned = saved.burned || burned; bikeUsed = !!saved.bikeUsed; showToys(); warned = !!saved.warned; setTimeout(checkFull);
     clock = saved.clock || 0; elf.y = saved.y; elf.x = saved.at * W; if (elf.y < -12) settle(); else elf.y = 0; cam = camGoal();
   } else newGame();
   const ro = new ResizeObserver(() => { if (stage.clientWidth) resize(); }); ro.observe(stage);
   requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({seed: level.seed, H: level.H, at: elf.x / W, y: elf.y, clock, won, warned, taken: [...taken]}));
+hot?.snapshot?.(() => ({seed: level.seed, H: level.H, at: elf.x / W, y: elf.y, clock, won, warned, burned, bikeUsed, taken: [...taken]}));
 if (hot?.ready) hot.ready(start); else start(hot?.data);
 }
 </script>
