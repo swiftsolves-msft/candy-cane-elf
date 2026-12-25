@@ -1,0 +1,914 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Candy cane elf</title>
+<meta name="description" content="A retro pixel-art climbing game with a Christmas elf. The player walks and jumps up small, randomly placed candy-striped platforms, from a snowy village into the night sky, collecting teddy bears, footballs, cocoa mugs and pumpkin pie on the way to a gold star 8 to 12 screens up. Bears and footballs score points, pie and cocoa make the elf fatter and weaken his jump, and a long fall or the 90-second countdown ends the game. Reindeer graze below and Santa crosses a giant moon at the top. Every play builds a new random climb. Keyboard or touch. Vertical platformer, holiday game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:#a3152a;color:#fff;font:500 17px/1.3 "Pixelify Sans",ui-monospace,monospace;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+main{flex:1;min-height:0;position:relative;background:#17265c}
+canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+header{flex:none;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:9px 10px;padding:8px 16px 12px;border-bottom:4px solid #fff}
+h1{margin:0;font-size:24px;line-height:1.05;font-weight:700}
+#score{margin:0;flex:1 0 calc(100% - 206px);font-size:24px;font-weight:700;color:#ffd23e;white-space:nowrap}
+#name{flex:1 0 calc(100% - 140px)}
+@media(min-width:680px){header{flex-wrap:nowrap;gap:24px}#name{flex:1}#score{flex:none}header #new{order:1}}
+header #new{width:auto;height:44px;padding:0 14px;font-size:16px;flex:none;touch-action:manipulation}
+#win{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(320px,calc(100% - 32px));padding:20px;border-radius:12px;background:#a3152a;box-shadow:0 0 0 4px #fff;text-align:center}
+#win.high{top:16px;bottom:auto}
+header #sound,header #music{width:44px;height:44px;flex:none;background:#7d0f20;color:#ffd23e;box-shadow:none;touch-action:manipulation}
+button .off{display:none}
+header button[aria-pressed=false]{color:#c98a94}
+button[aria-pressed=false] .off{display:block}
+#timer{margin:0;min-width:76px;padding:2px 14px 4px;border-radius:10px;background:#1b1430;color:#fff;font-size:28px;line-height:1.1;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+#timer.red{background:#fff;color:#c4102c}
+#timer.blue{background:#1f6fe5}
+#full{position:absolute;top:12px;left:16px;right:16px;width:fit-content;margin:0 auto;padding:8px 14px;border-radius:8px;background:#ffd23e;color:#3d2600;text-align:center}
+#full[hidden]{display:none}
+#win[hidden]{display:none}
+#win h2{margin:0;font-size:28px;line-height:1.1}
+#win p{margin:4px 0 14px}
+#win #final{margin:8px 0 0;font-size:24px;font-weight:700;color:#ffd23e}
+main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulation}
+</style>
+<header>
+  <div id="name"><h1>Candy cane elf</h1></div>
+  <button id="new">New game</button>
+  <p id="score" role="status">Score 0</p>
+  <button id="sound" aria-label="Sound effects" aria-pressed="true"><svg width="28" height="28" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M6 0h2v1H6zM5 1h4v1h1v2h1v4h1v1h1v2H1V9h1V8h1V4h1V2h1zM5 12h4v1H8v1H6v-1H5z"/><path class="off" fill="none" stroke="#fff" stroke-width="2" d="M1 1l12 12"/></svg></button>
+  <button id="music" aria-label="Music" aria-pressed="true"><svg width="28" height="28" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 1h9v9h-1v1H9v-1H8V8h1V7h2V4H6v7H5v1H2v-1H1V9h1V8h2z"/><path class="off" fill="none" stroke="#fff" stroke-width="2" d="M1 1l12 12"/></svg></button>
+  <p id="timer" role="timer" aria-label="Seconds left">90</p>
+</header>
+<main id="stage">
+  <canvas id="game" role="img" aria-label="Pixel-art Christmas elf climbing snow-topped platforms from a village into the night sky"></canvas>
+  <p id="full" role="status" hidden>Too full to reach the star! Keep scoring, or start a new game.</p>
+  <section id="win" hidden>
+    <h2 id="result">You reached the star!</h2>
+    <p id="final"></p>
+    <p id="tally"></p>
+    <button id="again">Play again</button>
+  </section>
+</main>
+<style>
+nav{height:14px;flex:none;background:repeating-linear-gradient(115deg,#fff 0 14px,#d8203a 14px 28px)}
+footer{flex:none;display:flex;gap:12px;align-items:center;max-width:720px;width:100%;margin:auto;padding:14px 16px 18px}
+button{height:64px;width:76px;border:0;border-radius:10px;background:#fff;color:#a3152a;font:700 20px "Pixelify Sans",monospace;box-shadow:0 5px 0 #5f0a18;cursor:pointer;touch-action:none;display:grid;place-items:center}
+button.on{transform:translateY(4px);box-shadow:0 1px 0 #5f0a18}
+button:focus-visible{outline:3px solid #ffd23e;outline-offset:3px}
+#jump{width:112px;margin-left:auto;background:#ffd23e;color:#3d2600}
+footer p{margin:0;flex:1;text-align:center;font-size:16px}
+@media(max-width:560px){footer p{display:none}}
+</style>
+<nav aria-hidden="true"></nav>
+<footer>
+  <button id="left" aria-label="Walk left"><svg width="28" height="28" viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor"><path d="M4 0h1v7H4V6H3V5H2V4H1V3h1V2h1V1h1z"/></svg></button>
+  <button id="right" aria-label="Walk right"><svg width="28" height="28" viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor"><path d="M3 0H2v7h1V6h1V5h1V4h1V3H5V2H4V1H3z"/></svg></button>
+  <p>Arrow keys or A and D to walk, Space to jump</p>
+  <button id="jump">Jump</button>
+</footer>
+<script>
+{
+const cv = document.getElementById('game'), ctx = cv.getContext('2d');
+const stage = document.getElementById('stage');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+/* ---------- Elf sprite: one letter per pixel, 20 wide ---------- */
+const COLORS = {
+  W:'#ffffff', S:'#ffd0a6', D:'#e5a275', E:'#2b1a2e', R:'#f58a7c', M:'#b3403f', O:'#8a4a24',
+  G:'#23a045', g:'#147033', K:'#15131c', Y:'#ffd23e',   // jacket, belt, buckle
+  T:'#0f5a35', F:'#ffd21f', f:'#d99a0b'                 // tights, yellow shoes
+};                                                      // H = hat, striped in code
+const BODY = [
+  '........HHH.........',
+  '......HHHHHH........',
+  '.....HHHHHHHH.......',
+  '....HHHHHHHHHH......',
+  '...HHHHHHHHHHHH.....',
+  '..HHH.HHHHHHHHHH....',
+  '.WW...HHHHHHHHHH....',
+  '.WW..WWWWWWWWWWWW...',
+  '.....WWWWWWWWWWWW...',
+  '......OSSSSSSSSS....',
+  '....S.OSSSESSESS....',
+  '....SSSSSSESSESS....',
+  '.....DSSSSSSSSSSS...',
+  '......SSRSSSSRS.....',
+  '......DSSSMMSS......',
+  '.......DDSSSS.......',
+  '......GGGGGGGG......',
+  '.....GGGGGGGGGG.....',
+  '....GGgGGGGGGgGG....',
+  '....GGgGGGGGGgGG....',
+  '....GGgGGGGGGgGG....',
+  '....SSKKKYYKKKSS....',
+  '....SSKKKYYKKKSS....',
+  '......GGGGGGGG......',
+  '.....gGgGgGgGgG.....'
+];
+const LEGS = {
+  stand: ['.......TT...TT......','.......TT...TT......','.......TT...TT......','.......FF.F.FF.F....','......FFFFfFFFFF....','......ffff.fffff....'],
+  stride:['......TTT..TTT......','.....TTT....TTT.....','....FTT......TT.....','...FFF.......FF.F...','...FF.......FFFFF...','............fffff...'],
+  pass:  ['.......TTTTTT.......','........TTTT........','........TTTT........','........FFFF.F......','.......FFFFFFF......','.......fffffff......'],
+  kickA: ['......TTT..TTTT.....','.....TT......TTT.F..','...FTT........TFFF..','...FFF.........fff..','...ff...............','....................'],
+  kickB: ['.......TTTTTTT......','.......TT...TT......','.......TT..TT.......','.......TT..FF.F.....','.......FF.FFFFF.....','......FFFF.fff......'],
+  jump:  ['......TTT..TTT......','......TT....TT......','......FF.F..FF.F....','.....FFFFF.FFFFF....','.....fffff.fffff....','....................']
+};
+const PAD = 7, SW = 22 + PAD * 2, SH = 33;                // sprite size with its outline and room for a belly
+
+// Widen the artwork by "fat" pixels: most at the belt, a little at the cheeks and between the legs
+const BULGE = [.45, .7, .9, 1, 1, 1, 1, .85, .7];
+function fatten(rows, fat) {
+  return rows.map((row, y) => {
+    const k = Math.round(fat * (y >= 25 ? .3 : y >= 16 ? BULGE[y - 16] : y >= 12 ? .25 : 0)), back = k >> 1, front = k - back;
+    const wide = y >= 25 ? row.slice(0, 10) + row[10].repeat(k) + row.slice(10)
+      : row.slice(0, 7) + row[7].repeat(back) + row.slice(7, 12) + row[12].repeat(front) + row.slice(12);
+    return '.'.repeat(PAD - back) + wide + '.'.repeat(PAD - front);
+  });
+}
+
+function makeSprite(legs, blink, flip, fat) {
+  const rows = fatten(BODY.concat(legs), fat), c = document.createElement('canvas');
+  c.width = SW; c.height = SH;
+  const g = c.getContext('2d');
+  const px = (x, y, col) => { g.fillStyle = col; g.fillRect(flip ? SW - 1 - x : x, y, 1, 1); };
+  const filled = (x, y) => rows[y] && rows[y][x] && rows[y][x] !== '.';
+  for (let y = -1; y <= rows.length; y++) for (let x = -1; x <= SW - 2; x++) {
+    if (filled(x, y)) {
+      let k = rows[y][x];
+      if (blink && k === 'E') k = y === 11 ? 'D' : 'S';
+      px(x + 1, y + 1, k === 'H' ? ((x + y) % 6 < 3 ? '#e0213b' : '#ffffff') : COLORS[k]);
+    } else if (filled(x-1, y) || filled(x+1, y) || filled(x, y-1) || filled(x, y+1)) px(x + 1, y + 1, '#1b1430');
+  }
+  return c;
+}
+const cache = {};
+const sprite = (pose, blink, flip, fat) => cache[[pose, blink, flip, fat]] ??= makeSprite(LEGS[pose], blink, flip, fat);
+
+// Cartoon splat: the elf squashed into a pancake
+const SPLAT = ['HHHHHH','WW.HHHHHHHHHH...','WWWWWWWWWWWWWWWWWW','SSSSESESSSSSSESESSSS','SSSSSESSSSSSSSESSSSS','SSSSESESSMMSSESESSSS','GGGGGGGGGGGGGGGGGGGGGGGG','GGKKKKKKKKKYYYYKKKKKKKKKGG','FFFFGGGGGGGGGGGGGGGGGGGGGGFFFF'];
+const flat = (() => {
+  const c = document.createElement('canvas'), g = c.getContext('2d'), w = 30; c.width = w + 2; c.height = SPLAT.length + 2;
+  const rows = SPLAT.map(a => { const p = '.'.repeat((w - a.length) / 2); return p + a + p; }), on = (x, y) => rows[y] && rows[y][x] && rows[y][x] !== '.';
+  for (let y = -1; y <= rows.length; y++) for (let x = -1; x <= w; x++) {
+    const k = on(x, y) ? (rows[y][x] === 'H' ? ((x + y) % 6 < 3 ? '#e0213b' : '#ffffff') : COLORS[rows[y][x]]) : on(x-1, y) || on(x+1, y) || on(x, y-1) || on(x, y+1) ? '#1b1430' : '';
+    if (k) { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1); }
+  }
+  return c;
+})();
+
+/* ---------- Sound: every effect is made on the spot, no audio files ---------- */
+const VOLUME = 1.5;
+let audio = null, master = null, mixer = null, soundOn = true;
+try { soundOn = localStorage.getItem('elf-sound') !== 'off'; } catch {}
+function hiss(ac, seconds) {                            // white noise
+  const b = ac.createBuffer(1, Math.ceil(ac.sampleRate * seconds), ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const n = ac.createBufferSource(); n.buffer = b; return n;
+}
+function shape(ac, out, t, length, loud) {              // quick fade in, smooth fade out
+  const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + Math.min(.012, length / 4)); g.gain.exponentialRampToValueAtTime(.0001, t + length); g.connect(out); return g;
+}
+function tone(ac, out, t, length, from, to, loud, type = 'square') {
+  const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
+  o.connect(shape(ac, out, t, length, loud)); o.start(t); o.stop(t + length + .02); return o;
+}
+function rush(ac, out, t, length, from, to, loud, type = 'bandpass', q = 1) {
+  const n = hiss(ac, length), f = ac.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(from, t); f.frequency.exponentialRampToValueAtTime(to, t + length);
+  n.connect(f); f.connect(shape(ac, out, t, length, loud)); n.start(t); return f;
+}
+const SOUNDS = {
+  jump(ac, out, t) { tone(ac, out, t, .16, 240, 640, .22); },
+  slurp(ac, out, t) {                                   // bubbling suck through hot cocoa, then a satisfied pop
+    const wet = ac.createGain(), wob = ac.createOscillator(), depth = ac.createGain();
+    wet.gain.value = .6; wob.frequency.setValueAtTime(17, t); wob.frequency.linearRampToValueAtTime(34, t + .55); depth.gain.value = .5;
+    wob.connect(depth); depth.connect(wet.gain); wet.connect(out); wob.start(t); wob.stop(t + .62);
+    rush(ac, wet, t, .6, 450, 2600, 4, 'bandpass', 5); tone(ac, wet, t, .55, 180, 520, .2, 'sawtooth');
+    tone(ac, out, t + .62, .09, 380, 900, .3, 'sine');
+  },
+  munch(ac, out, t) {                                   // three crunchy bites
+    [0, .16, .31].forEach((d, i) => { rush(ac, out, t + d, .09, 2600 - i * 500, 700, 1.1, 'bandpass', 1.2); rush(ac, out, t + d + .035, .05, 4200, 1800, .5, 'highpass'); tone(ac, out, t + d, .07, 170, 90, .35, 'triangle'); });
+  },
+  whistle(ac, out, t) {                                 // referee's whistle with a rattling pea
+    [[2250, .14], [2480, .1]].forEach(([hz, loud]) => {
+      const o = ac.createOscillator(), pea = ac.createOscillator(), depth = ac.createGain(), g = ac.createGain();
+      o.type = 'triangle'; o.frequency.value = hz; pea.frequency.value = 34; depth.gain.value = 130; pea.connect(depth); depth.connect(o.frequency);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + .02); g.gain.setValueAtTime(loud, t + .42); g.gain.exponentialRampToValueAtTime(.0001, t + .52);
+      o.connect(g); g.connect(out); o.start(t); pea.start(t); o.stop(t + .54); pea.stop(t + .54);
+    });
+    rush(ac, out, t, .5, 2400, 2300, .12, 'bandpass', 4);
+  },
+  squeeze(ac, out, t) {                                 // squeaky toy: squeeze in, let go
+    tone(ac, out, t, .13, 620, 1500, .3, 'triangle'); tone(ac, out, t, .13, 1240, 3000, .05, 'sawtooth');
+    tone(ac, out, t + .15, .2, 1350, 560, .3, 'triangle'); tone(ac, out, t + .15, .2, 2700, 1120, .05, 'sawtooth');
+  },
+  applause(ac, out, t) {                                // a few hundred single claps that swell and die away
+    const rate = ac.sampleRate, b = ac.createBuffer(1, rate * 3.4, rate), d = b.getChannelData(0);
+    for (let c = 0; c < 420; c++) {
+      const at = Math.random() * 3.2, size = Math.min(1, at / .25 + .2) * Math.min(1, (3.3 - at) / 1.3) * (.25 + Math.random() * .75), fade = rate * (.004 + Math.random() * .008);
+      for (let i = 0, n = Math.floor(at * rate); i < fade * 5 && n + i < d.length; i++) d[n + i] += (Math.random() * 2 - 1) * Math.exp(-i / fade) * size * .5;
+    }
+    const n = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); n.buffer = b; f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = .6; g.gain.value = 2;
+    n.connect(f); f.connect(g); g.connect(out); n.start(t);
+  },
+  splatter(ac, out, t) {                                // heavy wet slap and a few drips
+    tone(ac, out, t, .22, 190, 42, .9, 'sine'); rush(ac, out, t, .38, 2600, 160, 1.3, 'lowpass', 2);
+    [.16, .25, .33, .45].forEach((d, i) => { tone(ac, out, t + d, .06, 320 + i * 90, 760 + i * 120, .16, 'sine'); rush(ac, out, t + d, .07, 1500, 500, .5, 'bandpass', 3); });
+  },
+  powerup(ac, out, t) {                                 // 8-bit chime: a fast climb of notes, then a held sparkle
+    [440, 554, 659, 831, 988].forEach((hz, i) => { tone(ac, out, t + i * .065, .09, hz, hz, .2); tone(ac, out, t + i * .065, .09, hz / 2, hz / 2, .16, 'triangle'); });
+    [1319, 1661, 1319, 1661, 1976].forEach((hz, i) => tone(ac, out, t + .34 + i * .07, i === 4 ? .42 : .08, hz, hz, .18));
+    tone(ac, out, t + .62, .42, 659, 659, .2, 'triangle');
+  },
+  bell(ac, out, t) { [[1568, .3], [3136, .12], [4400, .06]].forEach(([hz, loud]) => tone(ac, out, t, .7, hz, hz, loud, 'sine')); },   // confirms the sound is on
+  tick(ac, out, t) { tone(ac, out, t, .05, 1500, 1100, .22); rush(ac, out, t, .02, 5000, 3000, .3, 'highpass'); }
+};
+function play(name) {
+  if (!soundOn) return;
+  if (!audio) { waiting = {name, at: performance.now()}; return; }
+  const now = () => SOUNDS[name](audio, master, audio.currentTime + .005);
+  if (audio.state === 'running') now(); else waiting = {name, at: performance.now()};
+}
+let waiting = null, tries = 0, hush = null;             // waiting = a sound asked for just before audio was unlocked
+const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+function openAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+  if (audio) audio.close().catch(() => {});
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}   // game sound, even with the silent switch on
+  audio = new AC(); master = audio.createGain(); master.gain.value = soundOn ? VOLUME : 0; tries = 0;
+  const soft = audio.createDynamicsCompressor(); soft.threshold.value = -12; soft.ratio.value = 12; soft.attack.value = .002; soft.release.value = .12;
+  master.connect(soft); mixer = soft; bus = null; soft.connect(audio.destination);
+  audio.onstatechange = flush;
+}
+function flush() {
+  if (!audio || audio.state !== 'running') return;
+  tries = 0;
+  if (waiting && performance.now() - waiting.at < 700) play(waiting.name);
+  waiting = null;
+}
+// Older iPhones only let page sound past the silent switch while a media element plays, so loop a silent one
+function playHush() {
+  if (!iOS) return;
+  if (!hush) {
+    const n = 4000, v = new DataView(new ArrayBuffer(44 + n)), put = (at, t) => [...t].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)));
+    put(0, 'RIFF'); v.setUint32(4, 36 + n, true); put(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); put(36, 'data'); v.setUint32(40, n, true);
+    for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+    hush = new Audio(URL.createObjectURL(new Blob([v.buffer], {type: 'audio/wav'}))); hush.loop = true; hush.setAttribute('playsinline', '');
+  }
+  if (hush.paused) hush.play().catch(() => {});
+}
+function wakeSound(e) {                                 // browsers only allow sound after a finished tap or a key press
+  if (!(soundOn || musicOn) || (e && e.type === 'pointerdown' && e.pointerType !== 'mouse')) return;
+  if (!audio || audio.state === 'closed' || (audio.state !== 'running' && ++tries > 3)) openAudio();
+  if (!audio) return;
+  playHush();
+  if (audio.state !== 'running') {
+    const n = audio.createBufferSource(); n.buffer = audio.createBuffer(1, 1, 22050); n.connect(audio.destination); n.start(0);
+    audio.resume().then(flush, () => {});
+  }
+}
+for (const n of ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click']) addEventListener(n, wakeSound, {capture: true, passive: true});
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (audio) audio.suspend().catch(() => {}); if (hush) hush.pause(); } else if (audio) audio.resume().catch(() => {}); });
+/* ---------- Music: ringing bells, a different song for each new game ---------- */
+const NOTE = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
+const pitch = n => 12 * (+n.slice(-1) + 1) + NOTE[n[0]] + (n[1] === 'b' ? -1 : n[1] === '#' ? 1 : 0);
+// "E5 1 G5 .5" means note, beats, note, beats. "-" rests, "J" shakes the sleigh bells. Returns [beat, pitch, loudness]
+function part(start, text, loud, up = 0) {
+  const w = text.trim().split(/\s+/), out = []; let at = start;
+  for (let i = 0; i < w.length; i += 2) { if (w[i] !== '-') out.push([at, w[i] === 'J' ? 'J' : pitch(w[i]) + up, loud]); at += +w[i + 1]; }
+  return out;
+}
+const song = (name, bpm, beats, ...parts) => ({name, bpm, beats, notes: parts.flat().sort((a, b) => a[0] - b[0])});
+const bars = (start, list, make) => list.split(' ').flatMap((c, i) => make(start, c, i));
+
+const JINGLE = 'E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 E5 1 D5 1 D5 1 E5 1 D5 2 G5 2 '
+  + 'E5 1 E5 1 E5 2 E5 1 E5 1 E5 2 E5 1 G5 1 C5 1.5 D5 .5 E5 4 F5 1 F5 1 F5 1.5 F5 .5 F5 1 E5 1 E5 1 E5 .5 E5 .5 G5 1 G5 1 F5 1 D5 1 C5 4';
+const TRIAD = {C:'C4 E4 G4', F:'F3 A4 C4', G:'G3 B3 D4', D:'D4 F#4 A4', Bb:'Bb3 D4 F4', Dm:'D4 F4 A4', C7:'C4 E4 G4'};
+const oompah = (start, c, i) => { const [a, b, d] = TRIAD[c].split(' '), t = start + i * 4; return [[t, pitch(a) , .5], [t + 1, pitch(b), .22], [t + 1, pitch(d), .22], [t + 2, pitch(d) - 12, .4], [t + 3, pitch(b), .22], [t + 3, pitch(d), .22]]; };
+const HARMONY = 'C C C C F C D G C C C C F C G C';
+
+const RING = 'Bb4 1 A4 .5 Bb4 .5 G4 1 ';                 // the four-note carol bell figure
+const POUND = 'G5 1 G5 .5 G5 .5 F5 .5 Eb5 .5 D5 1 D5 .5 D5 .5 C5 .5 Bb4 .5 C5 1 C5 .5 C5 .5 D5 .5 C5 .5 G4 1 G4 .5 G4 .5 G4 1 ';
+const RUN = 'D4 .5 E4 .5 F#4 .5 G4 .5 A4 .5 Bb4 .5 A4 1 G4 2 ';
+const DOWN = 'G3 3 F3 3 Eb3 3 D3 3 ';
+
+const ROCK = 'F4 1 A4 .67 C5 .33 D5 1 C5 1 A4 .67 C5 .33 A4 1 F4 2 Bb4 1 D5 .67 F5 .33 G5 1 F5 1 D5 .67 C5 .33 A4 1 C5 2 ';
+const ROCK_B = 'D5 1 F5 1 A5 .67 F5 .33 D5 1 Bb4 .67 D5 .33 F5 1 D5 2 E5 .67 G5 .33 E5 1 C5 1 G4 1 Bb4 .67 C5 .33 E5 1 C5 2 ';
+const ROCK_END = 'D5 .67 F5 .33 Bb5 1 A5 1 F5 1 E5 .67 G5 .33 C6 1 Bb5 1 G5 1 A5 .67 F5 .33 C5 1 D5 .67 E5 .33 F5 1 F5 1 C5 1 F5 2';
+const WALK = {F:'F3 A3 C4 D4', Bb:'Bb3 D4 F4 G4', Dm:'D4 F4 A4 F4', C:'C4 E4 G4 E4'};
+const walk = (start, c, i) => WALK[c].split(' ').map((n, k) => [start + i * 4 + k, pitch(n), .34]);
+
+const SONGS = [
+  // two choruses, the second an octave richer (1857, public domain)
+  song('Jingle Bells', 196, 132, part(0, JINGLE, .8), bars(0, HARMONY, oompah), part(64, JINGLE, .7), part(64, JINGLE, .35, 12), bars(64, HARMONY, oompah), part(64, 'J 2 '.repeat(31), .3)),
+  // an original rock-and-roll tune, 30 seconds
+  song('Candy Cane Rock', 128, 66, part(0, ROCK + ROCK_B + ROCK + ROCK_END, .75), bars(0, 'F F Bb F Dm Bb C C F F Bb F Bb C F F', walk), part(1, 'J 2 '.repeat(31), .4)),
+  // sleigh bells trotting along, a 20-second loop
+  song('Sleigh bells', 120, 40, part(0, 'J .5 J .25 J .25 J .5 J .5 '.repeat(20), .55), part(0, 'J 2 '.repeat(20), .6), part(0, 'G4 4 D5 4 G4 4 E5 4 G4 4 D5 4 C5 4 D5 4 G4 4 G4 4', .4), part(2, 'D5 4 G5 4 B4 4 G5 4 D5 4 G5 4 E5 4 A5 4 B4 4 G5 2', .3)),
+  // Leontovych's bell carol from 1916, public domain: 60 seconds
+  song('Carol of the Bells', 159, 162,
+    part(0, RING.repeat(12), .6), part(12, DOWN.repeat(2), .5),
+    part(36, RING.repeat(8), .5), part(36, 'D5 1 C5 .5 D5 .5 Bb4 1 '.repeat(8), .5), part(36, DOWN.repeat(2), .55),
+    part(60, POUND.repeat(2), .75), part(72, RING.repeat(4), .35), part(60, 'Eb4 3 Bb3 3 C4 3 G3 3 '.repeat(2), .5),
+    part(84, RUN.repeat(2), .75), part(84, 'D3 3 G3 3 D3 3 G3 3', .5),
+    part(96, POUND, .8), part(96, POUND, .35, 12), part(96, 'Eb4 3 Bb3 3 C4 3 G3 3', .55), part(108, RUN.repeat(2), .8), part(108, 'D3 3 G3 3 D3 3 G3 3', .5),
+    part(120, RING.repeat(8), .65), part(120, DOWN.repeat(2), .5), part(144, RING.repeat(4), .35), part(156, 'G4 3', .6), part(156, 'G3 3', .5))
+];
+const MUSIC_VOLUME = .3;                              // under the sound effects; the airy sleigh bells need a lift
+const songVolume = () => MUSIC_VOLUME * (SONGS[songNo].name === 'Sleigh bells' ? 2.6 : 1);
+let musicOn = true, songNo = -1, bus = null, songStart = 0, nextNote = 0;
+try { musicOn = localStorage.getItem('elf-music') !== 'off'; songNo = parseInt(localStorage.getItem('elf-song') ?? -1, 10); if (!(songNo >= -1)) songNo = -1; } catch {}
+const samples = new WeakMap();
+function bellSamples(ac) {                              // one bell and one jingle, worked out once and replayed at every pitch
+  if (samples.has(ac)) return samples.get(ac);
+  const rate = ac.sampleRate, make = (s, f) => { const b = ac.createBuffer(1, Math.ceil(rate * s), rate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = f(i / rate); return b; };
+  const C5 = 523.25, parts = [[1, .5, 1.5], [2, .26, 2.4], [3, .1, 4], [4.2, .09, 6.5], [5.43, .06, 10], [.5, .1, 1.6]];
+  const bell = make(2.4, t => Math.min(1, t * 700) * parts.reduce((s, [m, a, fall]) => s + a * Math.exp(-t * fall) * Math.sin(6.28319 * C5 * m * t), 0));
+  const tinkle = [4210, 5170, 6330, 7490, 8260];
+  const jingle = make(.3, t => Math.min(1, t * 400) * (Math.exp(-t * 26) * (Math.random() - .5) * .35 + tinkle.reduce((s, hz, i) => s + .09 * Math.exp(-t * (13 + i * 3)) * Math.sin(6.28319 * hz * t + i), 0)));
+  const kit = {bell, jingle}; samples.set(ac, kit); return kit;
+}
+function strike(ac, out, t, what, loud) {
+  const kit = bellSamples(ac), n = ac.createBufferSource(), g = ac.createGain();
+  n.buffer = what === 'J' ? kit.jingle : kit.bell; n.playbackRate.value = what === 'J' ? .94 + Math.random() * .12 : 2 ** ((what - 72) / 12);
+  g.gain.setValueAtTime(loud, t); g.gain.setTargetAtTime(0, t + 1.6, .25);
+  n.connect(g); g.connect(out); n.start(t); n.stop(t + 2.8);
+}
+function stopSong() {
+  if (bus) { const old = bus; old.gain.setTargetAtTime(0, audio.currentTime, .06); setTimeout(() => old.disconnect(), 500); }
+  bus = null;
+}
+function musicLevel(level) { if (bus) bus.gain.setTargetAtTime(songVolume() * level, audio.currentTime, .15); }
+function nextSong() {
+  songNo = (songNo + 1) % SONGS.length; stopSong();
+  try { localStorage.setItem('elf-song', songNo); } catch {}
+}
+function playMusic() {                                  // queues the notes due in the next moment
+  if (!musicOn || !audio || audio.state !== 'running' || songNo < 0) return;
+  const s = SONGS[songNo], beat = 60 / s.bpm, now = audio.currentTime;
+  if (!bus) { bus = audio.createGain(); bus.gain.value = songVolume(); bus.connect(mixer); songStart = now + .15; nextNote = 0; }
+  for (;;) {
+    const [at, what, loud] = s.notes[nextNote], t = songStart + at * beat;
+    if (t > now + .8) return;
+    if (t > now - .03) strike(audio, bus, Math.max(now, t), what, loud);
+    if (++nextNote === s.notes.length) { nextNote = 0; songStart += s.beats * beat; }
+  }
+}
+setInterval(playMusic, 150);
+
+function showSound() {
+  for (const [id, on, what] of [['sound', soundOn, 'sound effects'], ['music', musicOn, 'music']]) { const b = document.getElementById(id); b.setAttribute('aria-pressed', on); b.title = `Turn ${what} ${on ? 'off' : 'on'}`; }
+  if (master) master.gain.setTargetAtTime(soundOn ? VOLUME : 0, audio.currentTime, .01);
+}
+function flip(id, change) {
+  document.getElementById(id).addEventListener('click', e => {
+    change(); wakeSound(); showSound(); e.currentTarget.blur(); if (!soundOn && !musicOn && hush) hush.pause();
+    try { localStorage.setItem('elf-sound', soundOn ? 'on' : 'off'); localStorage.setItem('elf-music', musicOn ? 'on' : 'off'); } catch {}
+  });
+}
+flip('sound', () => { soundOn = !soundOn; if (soundOn) setTimeout(() => play('bell')); });
+flip('music', () => { musicOn = !musicOn; if (musicOn) setTimeout(playMusic); else stopSong(); });
+showSound();
+
+/* ---------- Reindeer: one or two graze on the snow and now and then look up at the player ---------- */
+const DEER_COLORS = {b:'#a56a3c', d:'#744628', l:'#ecd3ae', w:'#ffffff', E:'#1b1430', N:'#1b1430', a:'#e3bf86', r:'#e0213b', y:'#ffd23e', h:'#2b1a2e'};
+const DEER_BODY = ['..bbbbbbbbbbbb..','.bbbbbbbbbbbbbbw','bbbbbbbbbbbbbbbw','bbbbbbbbbbblbbbw','bbbbbbbbbbbbblb.','bbbbbbbbbbbbbbb.','.dbbbbbbbbbbbbd.','..ddllllllllddd.','..bb.dd...bb.dd.','..bb.dd...bb.dd.','..bb.dd...bb.dd.','..bb.dd...bb.dd.','..hh.hh...hh.hh.'];
+const DEER_UP = ['a..a.......a..a','a.aa.......aa.a','.aaa.......aaa.','..aa.......aa..','...aa.....aa...','.bb.abbbbba.bb.','.dbbbbbbbbbbbd.','...bwEbbbwEb...','...bEEbbbEEb...','...bbbbbbbbb...','....blllllb....','....llNNNll....','.....lNNNl.....','.....rrrrrr....','.....rryyrrr...','.....bbyybbb...','......bbbbbb...','.......bbbbb...'];
+const DEER_DOWN = ['..a..a........','a.a..a.....bbb','a.aa.a.a..bbbb','.aaa.a.a.bbbbb','...aaaaa.rbbbb','.....aabrrrbbb','...dbbbbbrrrb.','...bbbbbbbyr..','..bbEEbbbbb...','.bbbEEbbbb....','.lllbbbbb.....','.NNllbb.......','.Nlll.........'];
+function deerSprite(head, hx, hy, flip) {
+  const w = 30, h = 29, c = document.createElement('canvas'), g = c.getContext('2d'), grid = Array.from({length: h}, () => Array(w).fill('.'));
+  const put = (art, x, y) => art.forEach((row, j) => [...row].forEach((k, i) => { if (k !== '.' && grid[y + j]) grid[y + j][x + i] = k; }));
+  put(DEER_BODY, 13, 15); put(head, hx, hy); c.width = w; c.height = h;
+  const on = (x, y) => grid[y] && grid[y][x] && grid[y][x] !== '.';
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const k = on(x, y) ? DEER_COLORS[grid[y][x]] : on(x-1, y) || on(x+1, y) || on(x, y-1) || on(x, y+1) ? '#1b1430' : '';
+    if (k) { g.fillStyle = k; g.fillRect(flip ? w - 1 - x : x, y, 1, 1); }
+  }
+  return c;
+}
+const DEER = [0, 1].map(f => ({graze: [deerSprite(DEER_DOWN, 1, 14, f), deerSprite(DEER_DOWN, 1, 15, f)], look: deerSprite(DEER_UP, 5, 1, f)}));
+const LOOK = 2, GRAZE = [2, 5];                         // seconds looking up, and the range of seconds between looks
+const grazeTime = () => GRAZE[0] + Math.random() * (GRAZE[1] - GRAZE[0]);
+let herd = [];
+function newHerd() {
+  const sides = Math.random() < .5 ? [0, 1] : [Math.random() < .5 ? 0 : 1];
+  herd = sides.map(s => ({at: s ? .74 + Math.random() * .15 : .11 + Math.random() * .15, flip: Math.random() < .5 ? 1 : 0, look: false, left: grazeTime()}));
+}
+function updateHerd(dt) {
+  for (const d of herd) if ((d.left -= dt) <= 0) { d.look = !d.look; d.left = d.look ? LOOK : grazeTime(); }
+}
+function drawHerd(t, top) {
+  for (const d of herd) {
+    const x = Math.round(d.at * W) - 15, y = -top;
+    if (y > H + 30) return;
+    ctx.fillStyle = '#a9bfe6'; ctx.fillRect(x + (d.flip ? 1 : 13), y - 1, 16, 2);
+    const mx = d.flip ? x + 25 : x + 1;                 // tufts of grass poking through the snow at his mouth
+    ctx.fillStyle = '#2f8a4a'; for (const [i, h] of [[0, 3], [2, 4], [4, 2]]) ctx.fillRect(mx + i, y - h + 1, 1, h);
+    ctx.drawImage(d.look ? DEER[d.flip].look : DEER[d.flip].graze[calm ? 0 : Math.floor(t / 320 + d.at * 9) % 2], x, y - 28);
+  }
+}
+
+/* ---------- Toys to collect ---------- */
+const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a'};
+const TOYS = [
+  {name: 'teddy bears', sound: 'squeeze', points: 100, art: ['.bb.....bb.','bbbbbbbbbbb','.bbbbbbbbb.','.bbEbbbEbb.','.bblllllbb.','.bbllEllbb.','..brrrrrb..','.bbblllbbb.','bbblllllbbb','.bbblllbbb.','.lbb...bbl.']},
+  {name: 'footballs', sound: 'whistle', points: 50, art: ['....ooooo....','..ooooooooo..','.owoowowoowo.','oowowwwwwowoo','dowoowowoowod','.dwooooooowd.','..ddooooodd..','....ddddd....']},
+  {name: 'hot cocoa mugs', sound: 'slurp', treat: 1, art: ['..ww.ww.....','.cwwcwwcc...','mmmmmmmmm...','mmmmmmmmmmm.','mmwmmmwmm.mm','mmmwmwmmm..m','mmmmwmmmm.mm','mmmmmmmmmmm.','nmmmmmmmm...','.nnnnnnn....']},
+  {name: 'slices of pumpkin pie', sound: 'munch', treat: 1, art: ['......ww.....','.....wwww.tt.','...PPwwwwPttt','.PPPPPPPPPttt','PPPPPPPPPPttt','qqqqqqqqqqutt','.qqqqqqqqquut','..uuuuuuuuuu.']},
+  // the two one-offs on the bonus ledge; a cookie weighs as much as three treats, so it costs .06 of his jump
+  {name: 'game console', sound: 'powerup', points: 250, edge: '#c3c9d6', art: ['....GGGGGGGGG....','...GGkGGGGGwGG...','...GkkkGGGwGwG...','...GGkGGGGGwGG...','...GG..GGG..GG...','kkkkkkkkkkkkkkkkk','kGGGGGGGGGGGGGGGk','kkkKKKKKKKKKkkrkk','kkkkkkkkkkkkkkkkk','.DDD.........DDD.']},
+  {name: 'chocolate chip cookie', sound: 'munch', treat: 3, art: ['...CCCC...','.CCCcCCCC.','.CcCCCCcC.','CCCCCcCCCC','CCcCCCCCCS','CCCCCCcCcS','.CCcCCCCS.','.SCCCCcSS.','...SSSS...']}
+];
+const CONSOLE = 4, COOKIE = 5;
+for (const toy of TOYS) {
+  const a = toy.art, w = a[0].length, c = toy.img = document.createElement('canvas'); c.width = w + 2; c.height = a.length + 2;
+  const g = c.getContext('2d'), on = (x, y) => a[y] && a[y][x] && a[y][x] !== '.';
+  for (let y = -1; y <= a.length; y++) for (let x = -1; x <= w; x++) {
+    const k = on(x, y) ? TOY_COLORS[a[y][x]] : on(x-1, y) || on(x+1, y) || on(x, y-1) || on(x, y+1) ? toy.edge || '#1b1430' : '';
+    if (k) { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1); }
+  }
+}
+const TOYS_PER_SCREEN = 3;
+// The climb is cut into equal slices and each slice hides one toy on a random platform, so they never bunch up
+function placeToys(seed, screens, goalY, list) {
+  const r = random(seed ^ 0x5bd1e995), n = screens * TOYS_PER_SCREEN, slice = goalY / n, kinds = [];
+  while (kinds.length < n) { const bag = [0, 1, 2, 3]; while (bag.length) kinds.push(bag.splice(Math.floor(r() * bag.length), 1)[0]); }
+  return kinds.slice(0, n).map((kind, i) => {
+    const a = r(), b = r(), treat = TOYS[kind].treat;
+    let spots = list.filter(p => !p.goal && !p.ledge && p.y <= slice * i && p.y > slice * (i + 1));
+    if (treat && spots.some(p => p.w >= 28)) spots = spots.filter(p => p.w >= 28);   // treats sit at one end of a roomy platform, so they can be dodged
+    const p = spots[Math.floor(a * spots.length)];
+    return p && {i, kind, x: treat ? (b < .5 ? p.x + 6 : p.x + p.w - 6) : Math.round(mix(p.x + 7, p.x + p.w - 7, b)), y: p.y};
+  }).filter(Boolean);
+}
+
+/* ---------- Level: world y is 0 at the snow and goes negative upwards ---------- */
+const SPEED = 78, GRAVITY = 520, JUMP = 215, MAXFALL = 260;
+const TREAT = .02;                                      // share of his jump lost with each pie or cocoa
+const FLOAT = .03;                                      // share of normal gravity lost with each screen climbed
+const BONUS_AFTER = 8;                                  // the console and cookie appear above this screen
+const LEVEL = {
+  screens: [8, 12],                                     // length of a climb
+  width: [20, 40],                                      // platform sizes
+  rise: [28, 38],                                       // height of a hop; his jump clears about 44
+  gap: 28,                                              // widest sideways leap
+  edge: 22,                                             // open drop always left at both screen edges
+  extra: 1.12                                           // more than 1 adds side platforms
+};
+const mix = (a, b, t) => a + (b - a) * t;
+const rnd = i => { const n = Math.sin(i * 127.1 + 3.7) * 43758.5; return n - Math.floor(n); };
+function random(seed) { return () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const between = (a, b) => Math.max(a.x, b.x) - Math.min(a.x + a.w, b.x + b.w);   // sideways space, negative if overlapping
+
+function makeLevel(seed, W, H) {
+  const r = random(seed), pick = ([a, b]) => Math.round(mix(a, b, r()));
+  const screens = pick(LEVEL.screens), top = -(screens * H - 22), goalY = top + 84;
+  const ground = {x: 0, y: 0, w: W}, list = [];
+  const near = (from, y, ok, aim) => {                  // a random spot he can jump to from the platform "from"
+    let best = null;
+    for (let i = 0; i < 90; i++) {
+      const w = pick(LEVEL.width), p = {x: Math.round(mix(LEVEL.edge, W - LEVEL.edge - w, r())), y, w};
+      if (from !== ground && between(from, p) > LEVEL.gap) continue;
+      if (ok ? !ok(p) : from !== ground && Math.abs(from.x + from.w / 2 - p.x - w / 2) <= 12) continue;
+      if (aim === undefined) return p;
+      p.off = Math.abs(p.x + w / 2 - aim); if (!best || p.off < best.off) best = p;
+    }
+    return best || {x: Math.max(LEVEL.edge, Math.min(W - LEVEL.edge - 24, Math.round(from.x + from.w / 2 - 12))), y, w: 24};
+  };
+  let at = ground;
+  const climb = (target, spot) => {                     // one winding route that always gets within a jump of the target height
+    while (at.y - target > LEVEL.rise[1]) {
+      const left = at.y - target; let up = pick(LEVEL.rise);
+      if (left - up < LEVEL.rise[0]) up = Math.round(left / 2);
+      list.push(at = spot(at.y - up));
+    }
+  };
+  // Bonus ledge, above the 8th screen: a long shelf off to one side, a wider leap than any on the main route
+  let ledge = null;
+  if (screens > BONUS_AFTER) {
+    const wide = W >= 260, w = wide ? 72 : 54, gap = wide ? 35 : 31, y = Math.round(mix(-BONUS_AFTER * H - 30, goalY + 62, r()));
+    let side = 0, col = 0;                              // side: -1 ledge on the left, 1 on the right; col: inner edge of the take-off platform
+    const aimAt = () => {
+      const lo = LEVEL.edge + w + gap, hi = W - lo, c = at.x + at.w / 2;
+      side = lo > hi ? (r() < .5 ? -1 : 1) : c < lo ? 1 : c > hi ? -1 : r() < .5 ? -1 : 1;
+      col = side < 0 ? Math.max(lo, Math.min(W - LEVEL.edge - 28, c - 14)) : Math.min(hi, Math.max(LEVEL.edge + 28, c + 14));
+      col = Math.round(col);
+    };
+    climb(y + 35, ny => { if (!side && ny < y + 230) aimAt(); return side ? near(at, ny, ny < y + 110 ? p => side < 0 ? p.x >= col - 6 : p.x + p.w <= col + 6 : () => true, col - side * 14) : near(at, ny); });
+    if (!side) aimAt();
+    const bw = 28; list.push(at = {x: side < 0 ? col : col - bw, y: y + 35, w: bw});
+    ledge = {x: side < 0 ? col - gap - w : col + gap, y, w, ledge: true, side};
+  }
+  const clear = p => !ledge || p.y < ledge.y - 80 || p.y > ledge.y + 85 || between(ledge, p) >= (W >= 260 ? 35 : 31);
+  climb(goalY, y => ledge && y > ledge.y - 80 ? near(at, y, clear) : near(at, y));
+  // side platforms, each reachable from one already placed and never crowding another
+  const want = list.length * Math.max(1, W / 160) * LEVEL.extra;
+  for (let i = 0; i < want * 60 && list.length < want; i++) {
+    const n = Math.floor(r() * (list.length + 1)), from = list[n] || ground, p = near(from, from.y - pick(LEVEL.rise));
+    if (p.y > goalY + 40 && between(from, p) <= LEVEL.gap && clear(p) && !list.some(q => Math.abs(q.y - p.y) < 23 && between(q, p) < 20)) list.push(p);
+  }
+  const gw = 64, goal = {x: Math.round(Math.max(LEVEL.edge, Math.min(W - LEVEL.edge - gw, at.x + at.w / 2 - gw / 2))), y: goalY, w: gw, goal: true};
+  list.push(goal);
+  // drop dead ends: every platform must have another one above it within a jump
+  for (let before = 0; before !== list.length;) {
+    before = list.length;
+    for (let i = list.length - 1; i >= 0; i--) {
+      const p = list[i];
+      if (!p.goal && !list.some(q => q.y < p.y && p.y - q.y <= LEVEL.rise[1] && between(p, q) <= LEVEL.gap)) list.splice(i, 1);
+    }
+  }
+  const toys = placeToys(seed, screens, goalY, list);
+  if (ledge) {                                          // cookie by the near end, console at the far end: he has to clear one to get the other
+    list.push(ledge);
+    const at = d => ledge.side < 0 ? ledge.x + ledge.w - d : ledge.x + d;
+    toys.push({i: 1001, kind: COOKIE, x: at(18), y: ledge.y}, {i: 1000, kind: CONSOLE, x: at(ledge.w - 8), y: ledge.y});
+  }
+  return {seed, screens, H, W, top, goal, list, ledge, toys};
+}
+
+/* ---------- Scene ---------- */
+let W = 0, H = 200, level = null, cam = 0, far, near, sky, bulbs = [], flakes = [], clouds = [];
+const layer = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+function pine(g, x, base, h, col, light) {
+  for (let i = 0; i < h; i++) {
+    const tier = h / 3, t = i % tier, w = Math.floor(i * .28 + t * .32) + 1;
+    g.fillStyle = col; g.fillRect(x - w, base - h + i, w * 2, 1);
+    if (light) { g.fillStyle = light; g.fillRect(x - w, base - h + i, Math.ceil(w * .5), 1); }
+    if (light && t < 2) { g.fillStyle = '#eaf3ff'; g.fillRect(x - w, base - h + i, w * 2 - 1, 1); }
+  }
+  g.fillStyle = '#4a2a22'; g.fillRect(x - 2, base, 4, 5);
+}
+function hill(g, y, amp, len, ph, col) {
+  g.fillStyle = col;
+  for (let x = 0; x < W; x++) { const t = Math.round(y + Math.sin(x / len + ph) * amp + Math.sin(x / len * 2.3) * amp * .3); g.fillRect(x, t, 1, H - t); }
+}
+function cottage(g, x, y) {
+  g.fillStyle = '#6b3040'; g.fillRect(x, y - 22, 40, 22);
+  g.fillStyle = '#8c4350'; g.fillRect(x, y - 22, 27, 22);
+  g.fillStyle = '#5a2636'; g.fillRect(x + 28, y - 45, 7, 16);
+  g.fillStyle = '#eaf3ff'; g.fillRect(x + 27, y - 47, 9, 3);
+  for (let i = 0; i < 18; i++) { g.fillStyle = i > 14 ? '#a9bfe6' : '#eaf3ff'; g.fillRect(x + 16 - i, y - 40 + i, 8 + i * 2, 1); }
+  g.fillStyle = '#3e1c26'; g.fillRect(x + 23, y - 15, 9, 15);
+  g.fillStyle = '#ffd97a'; g.fillRect(x + 6, y - 16, 11, 9);
+  g.fillStyle = '#6b3040'; g.fillRect(x + 11, y - 16, 1, 9); g.fillRect(x + 6, y - 12, 11, 1);
+}
+function platformSprite(p, n) {
+  const c = layer(p.w + 2, 12), g = c.getContext('2d'), w = p.w;
+  g.fillStyle = '#1b1430'; g.fillRect(0, 1, w + 2, 9); g.fillRect(1, 0, w, 11);
+  for (let j = 4; j < 10; j++) for (let i = 0; i < w; i++) {
+    const on = (i + j) % 10 < 5;
+    g.fillStyle = p.goal ? (on ? '#ffd23e' : '#fff4cf') : j > 7 ? (on ? '#a3152a' : '#b9c8e8') : (on ? '#e0213b' : '#ffffff'); g.fillRect(1 + i, j, 1, 1);
+  }
+  g.fillStyle = '#ffffff'; g.fillRect(1, 1, w, 3);
+  for (let i = 1; i < w - 3; i += 5) { const d = Math.floor(rnd(i + n * 31) * 3); g.fillStyle = '#ffffff'; g.fillRect(1 + i, 4, 3, d); g.fillStyle = '#a9bfe6'; g.fillRect(1 + i, 4 + d, 3, 1); }
+  return c;
+}
+
+/* The sky scrolls at a quarter of his speed, so a whole climb passes dusk blue, clouds, aurora and deep night */
+const SKY = .25, FAR = .55;
+const STOPS = [[74,108,178],[40,64,133],[23,38,92],[14,22,66],[8,12,42],[5,7,26]];
+function paintSky() {
+  const h = Math.ceil(H + -level.top * SKY), band = Math.floor(H / 5);
+  sky = layer(W, h); const g = sky.getContext('2d');
+  for (let y = h, i = 0; y > 0; y -= band, i++) {
+    const t = Math.min(1, i * band / (h - band)) * (STOPS.length - 1), k = Math.min(STOPS.length - 2, Math.floor(t));
+    g.fillStyle = `rgb(${STOPS[k].map((v, j) => Math.round(mix(v, STOPS[k + 1][j], t - k)))})`; g.fillRect(0, y - band, W, band);
+  }
+  for (let i = 0; i < W * h / 330; i++) {               // stars thicken with height
+    const y = Math.floor(rnd(i + 99) ** 1.5 * (h - H * .45)), big = rnd(i + 11) > .93;
+    g.fillStyle = ['#dfe9ff','#ffffff','#ffe9b0','#a9c4ff'][i % 4];
+    const x = Math.floor(rnd(i) * W); g.fillRect(x, y, 1, 1);
+    if (big) { g.fillRect(x - 1, y, 3, 1); g.fillRect(x, y - 1, 1, 3); }
+  }
+  for (let x = 0; x < W; x += 2) for (let b = 0; b < 2; b++) {   // aurora
+    const y = Math.round(H * (.75 + b * .38) + Math.sin(x / 19 + b * 2) * 12 + Math.sin(x / 7 + b) * 4), len = 26 + Math.round(Math.sin(x / 11 + b) * 12);
+    [[.36, 6], [.22, 12], [.1, len]].reduce((up, [a, n]) => { g.fillStyle = b ? `rgba(80,235,170,${a})` : `rgba(180,120,255,${a})`; g.fillRect(x, y - up - n, 2, n); return up + n; }, 0);
+  }
+  const mx = W - 34, my = h - H + Math.max(50, Math.floor(H * .24));
+  for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) if (x*x + y*y < 172) {
+    g.fillStyle = (x+4)**2 + (y+3)**2 < 7 || (x-4)**2 + (y-5)**2 < 5 || x*.7 + y*.7 > 8.5 ? '#e3d5a8' : '#fff4cf'; g.fillRect(mx + x, my + y, 1, 1);
+  }
+  // the giant moon at the very top, twice the size, on the side away from the star
+  const right = level.goal.x + level.goal.w / 2 < W / 2;
+  bigMoon = {x: Math.round(right ? Math.max(W - 36, W * .8) : Math.min(36, W * .2)), y: Math.round(48 + h - H - (22 - H - level.top) * SKY), right};   // 48 below the top edge at full height
+  for (let y = -26; y <= 26; y++) for (let x = -26; x <= 26; x++) if (x*x + y*y < 688) {
+    const spot = (x+8)**2 + (y+7)**2 < 30 || (x-9)**2 + (y-9)**2 < 20 || (x-7)**2 + (y+12)**2 < 9 || (x+11)**2 + (y-11)**2 < 12 || x*.7 + y*.7 > 18;
+    g.fillStyle = spot ? '#e3d5a8' : '#fff4cf'; g.fillRect(bigMoon.x + x, bigMoon.y + y, 1, 1);
+  }
+}
+
+/* ---------- Santa's sleigh: crosses the giant moon once the last screen is reached ---------- */
+const SLEIGH = ['.......##...........','......####..........','.....######.........','......#####.........','.###..#####.........','#####.########......','#####.######..##....','############.....##.','#############.....#.','################.##.','##################..','.################...','..##############....','...#.......#......#.','##################..'];
+const FLYER = ['.........#.#.','........#.##.','.........##..','.........####','#.#########..','.#########...','.########....'];
+const GALLOP = [['.##....##....','##......##...','#........##..'],['..##..##.....','...####......','...#..#......']];
+const dots = art => art.flatMap((row, y) => [...row].map((c, x) => c === '#' ? [x, y] : null).filter(Boolean));
+const SLEIGH_DOTS = dots(SLEIGH), FLYER_DOTS = GALLOP.map(legs => dots(FLYER.concat(legs)));
+const TEAM = 4, FLY_LENGTH = 22 + TEAM * 14;
+let bigMoon = {x: 0, y: 0, right: true}, flight = -1, flown = false;   // flight = seconds since take-off, -1 when not flying
+const flySpeed = () => Math.max(34, (W + FLY_LENGTH) / 9);
+function updateFlight(dt) {
+  if (!flown && screenNow() === level.screens - 1) { flown = true; flight = 0; }
+  if (flight >= 0 && (flight += dt) * flySpeed() > W + FLY_LENGTH + 70) flight = -1;
+}
+function drawFlight(t, skyTop) {
+  if (flight < 0) return;
+  const nose = flight * flySpeed(), dir = bigMoon.right ? 1 : -1, moonAt = dir > 0 ? bigMoon.x : W - bigMoon.x;
+  const height = at => bigMoon.y + ((at - moonAt) / W) ** 2 * 22 + Math.sin(at / 17) * 2.5;       // a gentle arc through the moon
+  const dot = (at, y, light) => {                       // dark against the moon, moonlit against the night sky
+    const x = Math.round(dir > 0 ? at : W - 1 - at); if (x < 0 || x >= W) return;
+    ctx.fillStyle = (x - bigMoon.x) ** 2 + (y - bigMoon.y) ** 2 < 688 ? '#120d26' : light; ctx.fillRect(x, y + skyTop, 1, 1);
+  };
+  for (let i = 0; i < 26; i++) {                        // gold dust trailing behind
+    const at = Math.floor(nose) - FLY_LENGTH - i * 2.6; if ((Math.floor(t / 110) + i * 3) % 5 > 1) dot(at, Math.round(height(at) + 4 + (rnd(i + 31) - .5) * (4 + i * .5)), i % 3 ? '#ffd23e' : '#fff4cf');
+  }
+  const back = Math.floor(nose) - FLY_LENGTH, sy = Math.round(height(back + 10)) - 7;
+  SLEIGH_DOTS.forEach(([x, y]) => dot(back + x, sy + y, '#8ea2dc'));
+  let px = back + 13, py = sy + 5;
+  for (let n = 0; n < TEAM; n++) {
+    const at = back + 22 + n * 14, y0 = Math.round(height(at + 6)) - 5;
+    for (let x = px; x <= at + 8; x++) dot(x, Math.round(mix(py, y0 + 4, (x - px) / (at + 8 - px))), '#8ea2dc');   // reins
+    px = at + 8; py = y0 + 4;
+    FLYER_DOTS[Math.floor(t / 150 + n * .5) % 2].forEach(([x, y]) => dot(at + x, y0 + y, '#8ea2dc'));
+  }
+}
+function paintLand() {
+  const gy = H - 22;
+  far = layer(W, H); let g = far.getContext('2d');
+  hill(g, gy - 44, 9, 31, 1, '#6d8cc9');
+  for (let x = 4, i = 0; x < W; x += 13 + rnd(i++) * 12) pine(g, Math.floor(x), gy - 28 - Math.floor(rnd(i) * 7), 20 + Math.floor(rnd(i + 5) * 10), '#47679f');
+  near = layer(W, H); g = near.getContext('2d');
+  hill(g, gy - 20, 5, 23, 3, '#a4bfe8');
+  cottage(g, Math.floor(W * .1), gy - 8);
+  bulbs = [];
+  const trees = [[W * .64, 56], [W * .87, 70]]; if (W > 260) trees.push([W * .43, 48]);
+  trees.forEach(([x, h]) => {
+    x = Math.floor(x); pine(g, x, gy - 7, h, '#125238', '#1c7049');
+    for (let i = 0; i < h / 5; i++) { const y = h * .25 + rnd(i + h) * h * .7, w = y * .26; bulbs.push([Math.floor(x + (rnd(i * 3 + h) * 2 - 1) * w), Math.floor(-7 - h + y), ['#ffd23e','#ff4d5e','#8fe3ff'][i % 3], i]); }
+    g.fillStyle = '#ffd23e'; g.fillRect(x - 3, gy - 9 - h, 6, 2); g.fillRect(x - 1, gy - 11 - h, 2, 6);
+  });
+  g.fillStyle = '#f4f8ff'; g.fillRect(0, gy - 4, W, H);
+  g.fillStyle = '#cfdef7'; for (let i = 0; i < W / 9; i++) g.fillRect(Math.floor(rnd(i + 40) * W), gy + 5 + Math.floor(rnd(i + 70) * 15), 3 + Math.floor(rnd(i) * 9), 1);
+  const tufts = Math.round(W / 13);                     // grass poking through the snow, taller towards the front
+  for (let i = 0; i < tufts; i++) {
+    const x = Math.floor((i + .15 + rnd(i + 820) * .7) * W / tufts), deep = rnd(i + 860), y = gy + 1 + Math.floor(deep * 17), blades = 2 + Math.floor(rnd(i + 900) * 3);
+    g.fillStyle = '#cfdef7'; g.fillRect(x - 1, y + 1, blades * 2 + 1, 1);
+    for (let b = 0; b < blades; b++) { const h = 2 + Math.floor(rnd(i * 7 + b + 940) * 2 + deep * 2); g.fillStyle = (b + i) % 2 ? '#2f8a4a' : '#4ea862'; g.fillRect(x + b * 2, y - h + 1, 1, h); }
+  }
+}
+function paint() {
+  paintSky(); paintLand();
+  level.list.forEach((p, n) => p.img = platformSprite(p, n));
+  clouds = Array.from({length: Math.ceil(level.screens * .8 * W / 160)}, (_, i) => ({x: rnd(i + 500) * W, y: -H * (1 + rnd(i + 600) * level.screens * .45) * .5, w: 26 + rnd(i + 700) * 30, v: 1.5 + rnd(i) * 3}));
+  flakes = Array.from({length: Math.floor(W * H / 520)}, (_, i) => ({x: rnd(i + 7) * W, y: rnd(i + 200) * H, v: 9 + rnd(i + 300) * 16, z: rnd(i + 9) > .8 ? 2 : 1, p: i}));
+}
+
+/* ---------- Player ---------- */
+const elf = {x: 0, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0, step: 0, air: 0};
+const keys = {left: false, right: false};
+let taken = new Set();                                  // toys already collected this game
+let jumpAsked = 0, puffs = [], clock = 0, moving = false;
+let won = false, dead = false;                          // won = game over either way, dead = it ended in a splat
+const LIMIT = 90, POINTS_PER_SECOND = 4;                // countdown in seconds, and what each second left is worth at the star
+let doomed = false;                                     // time ran out: he drops through everything to the snow
+let bonus = 0, count = null, game = 0, shownTime = '';
+let score = 0, treats = 0, pops = [];
+const over = p => elf.x > p.x - 4 && elf.x < p.x + p.w + 4;
+const camGoal = () => Math.max(level.top, Math.min(22 - H, elf.y - H * .58));
+const el = id => document.getElementById(id);
+
+function newGame(seed = Math.floor(Math.random() * 2 ** 31)) {
+  level = makeLevel(seed, W, H); paint();
+  Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
+  cam = 22 - H; clock = 0; moving = won = dead = doomed = false; bonus = 0; count = null; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
+  nextSong(); newHerd(); flight = -1; flown = false;
+  taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
+  el('win').hidden = el('full').hidden = true;
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+  const s = Math.max(1, Math.min(w / 160, h / 210)), old = W;
+  W = cv.width = Math.ceil(w / s); H = cv.height = Math.ceil(h / s);
+  if (!level) return;
+  if (W !== old) {                                      // new shape: same climb re-laid, elf kept at his height
+    level = makeLevel(level.seed, W, level.H);
+    elf.x = Math.max(10, Math.min(W - 10, elf.x / old * W));
+    if (elf.y < -12 && !doomed) settle();
+  }
+  paint(); cam = camGoal();
+}
+function settle() {
+  const p = won && !dead ? level.goal : level.list.reduce((a, b) => Math.abs(b.y - elf.y) < Math.abs(a.y - elf.y) ? b : a);
+  elf.on = p; elf.y = p.y; elf.x = p.x + p.w / 2; elf.floor = true; elf.vy = 0; elf.from = elf.y;
+}
+function showToys() {
+  score = bonus; treats = 0;
+  for (const q of level.toys) if (taken.has(q.i)) { score += TOYS[q.kind].points || 0; treats += TOYS[q.kind].treat || 0; }
+  el('score').textContent = `Score ${score}`;
+}
+function collect() {
+  for (const q of level.toys) if (!taken.has(q.i) && Math.abs(elf.x - q.x) < (TOYS[q.kind].treat ? 9 : 13) && elf.y > q.y - 11 && elf.y - 28 < q.y) {
+    taken.add(q.i); showToys(); if (TOYS[q.kind].sound) play(TOYS[q.kind].sound);
+    if (TOYS[q.kind].points) pops.push({x: q.x, y: q.y - 46, l: .9, text: '+' + TOYS[q.kind].points});
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; puffs.push({x: q.x, y: q.y - 7, vx: Math.cos(a) * 45, vy: Math.sin(a) * 45 - 15, l: .45, c: i % 2 ? '#ffd23e' : '#ffffff'}); }
+  }
+}
+function doom() {
+  doomed = true; letGo(); el('full').hidden = true;
+  elf.on = null; elf.floor = false; elf.from = elf.y; elf.vx = 0; elf.vy = -150;   // one last startled hop
+}
+// At the star: hold for a moment, then pour the remaining seconds into the score
+function runBonus(dt) {
+  if ((count.wait -= dt) > 0) return;
+  count.due += dt * 45;
+  const n = Math.min(count.left, Math.floor(count.due)); count.due -= n;
+  if (n) { count.left -= n; bonus += n * POINTS_PER_SECOND; showToys(); }
+  if (!count.left) { count = null; showResult(false, 700); }
+}
+function showTime() {
+  const left = won && !dead ? (count ? count.left : 0) : Math.max(0, Math.ceil(LIMIT - clock)), text = left + (won && !dead ? ' blue' : left <= 10 ? ' red' : '');
+  if (text !== shownTime) { shownTime = text; if (!won && !doomed && left <= 10 && left > 0) play('tick'); el('timer').textContent = left; el('timer').className = text.split(' ')[1] || ''; }
+}
+const STAR_LOW = 42;                                    // height of the star's lower edge above the last platform
+function end(splat) {
+  won = true; dead = splat; play(splat ? 'splatter' : 'applause'); musicLevel(.4); letGo(); el('full').hidden = true; elf.vx = splat ? 0 : elf.vx;
+  if (splat) for (let i = 0; i < 46; i++) puffs.push({x: elf.x + (Math.random() - .5) * 20, y: elf.y - 4, vx: (Math.random() - .5) * 150, vy: -20 - Math.random() * 90, l: .6 + Math.random() * .7, c: ['#23a045','#e0213b','#ffffff','#ffd21f'][i % 4]});
+  else for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; puffs.push({x: elf.x, y: elf.y - 44, vx: Math.cos(a) * (30 + i % 4 * 18), vy: Math.sin(a) * (30 + i % 3 * 18), l: 1 + i % 5 * .15, c: ['#ffd23e','#ffffff','#ff4d5e'][i % 3]}); }
+  if (splat) showResult(true, 1100); else count = {left: Math.max(0, Math.ceil(LIMIT - clock)), wait: .8, due: 0};
+}
+function showResult(splat, delay) {
+  const g = game;
+  setTimeout(() => {
+    if (!won || g !== game) return;
+    el('result').textContent = splat ? 'Splat!' : 'You reached the star!';
+    el('final').textContent = `Score ${score}`;
+    el('tally').textContent = doomed ? 'Time ran out before he reached the star.' : splat ? 'You fell more than a whole screen.' : `Includes a time bonus of ${bonus}.`;
+    el('win').className = splat ? 'high' : ''; el('win').hidden = false; el('again').focus({preventScroll: true});
+  }, delay);
+}
+const screenNow = () => Math.max(0, Math.min(level.screens - 1, Math.floor(-elf.y / level.H)));   // 0 on the first screen
+const gravityAt = y => 1 - FLOAT * Math.max(0, Math.min(level.screens - 1, Math.floor(-y / level.H)));   // 1 at the start
+const gravity = () => gravityAt(elf.y);
+const jumpPower = () => Math.max(.2, 1 - TREAT * treats);   // the fatter he is, the lower he jumps
+// Can he still get to the star? Follows every hop and safe drop from where he stands, using his current jump.
+function canFinish() {
+  const v = JUMP * jumpPower(), snow = {x: 0, y: 0, w: W}, all = [snow, ...level.list], first = elf.on || snow, seen = new Set([first]), todo = [first];
+  while (todo.length) {
+    const p = todo.pop(); if (p.goal) return true;
+    for (const q of all) {
+      if (seen.has(q)) continue;
+      const h = p.y - q.y, line = Math.ceil(p.y / level.H) * level.H - level.H, low = gravityAt(p.y), high = gravityAt(q.y);
+      const share = h > 0 && q.y < line ? (line - q.y) / h : 0;                 // part of the hop that is in the next, lighter screen
+      const G = GRAVITY * (low * (1 - share) + high * share), root = v * v - 2 * G * (h + .5);
+      if (h < -level.H || root < 0) continue;
+      if (between(p, q) <= Math.min(h < 0 ? 60 : LEVEL.gap + 8, SPEED * ((v + Math.sqrt(root)) / G - .07))) { seen.add(q); todo.push(q); }
+    }
+  }
+  return false;
+}
+let warned = false, warnTimer = 0;
+function checkFull() {                                  // warn once per game, for four seconds
+  if (warned || won || doomed || treats < 1 || canFinish()) return;
+  warned = true; el('full').hidden = false;
+  warnTimer = setTimeout(() => { el('full').hidden = true; }, 4000);
+}
+const fatness = () => Math.min(13, Math.ceil(treats < 9 ? treats : 8 + (treats - 8) / 2));   // extra pixels round the belt
+function update(dt, t) {
+  updateHerd(dt); updateFlight(dt);
+  const want = won || doomed ? 0 : (keys.right - keys.left) * SPEED;
+  if (want || jumpAsked > t) moving = true;
+  if (moving && !won) clock += dt;
+  if (clock >= LIMIT && !won && !doomed) doom();
+  if (count) runBonus(dt);
+  elf.vx += (want - elf.vx) * Math.min(1, dt * 14);
+  if (!want && Math.abs(elf.vx) < 2) elf.vx = 0;
+  if (want) elf.flip = want < 0 ? 1 : 0;
+  elf.x = Math.max(10 + fatness() / 2, Math.min(W - 10 - fatness() / 2, elf.x + elf.vx * dt));
+  elf.step += Math.abs(elf.vx) * dt;
+  if (!won && !doomed && jumpAsked > t && elf.floor) { elf.vy = -JUMP * jumpPower(); elf.floor = false; elf.on = null; elf.from = elf.y; jumpAsked = 0; puff(4); play('jump'); }
+  if (elf.floor && elf.on && !over(elf.on)) { elf.floor = false; elf.on = null; elf.from = elf.y; elf.vy = 0; }   // walked off an edge
+  elf.air = elf.floor ? 0 : elf.air + dt;
+  if (!elf.floor) {
+    const was = elf.y;
+    const pull = doomed ? 1 : gravity(), vy = elf.vy, fastest = doomed ? 600 : MAXFALL * pull;
+    elf.vy = Math.min(fastest, vy + GRAVITY * pull * dt); elf.y += (vy + elf.vy) / 2 * dt;   // averaged, so jumps match at any frame rate
+    // platforms are solid only from above, so he can jump up through them; the highest one crossed wins
+    let hit = null;
+    if (elf.vy > 0 && !doomed) for (const p of level.list) if (was <= p.y && elf.y >= p.y && over(p) && (!hit || p.y < hit.y)) hit = p;
+    if (hit || elf.y >= 0) {
+      elf.on = hit; elf.y = hit ? hit.y : 0; elf.vy = 0; elf.floor = true; puff(7);
+      checkFull();
+      if (!won && (doomed || elf.y - elf.from > level.H)) end(true);          // fell more than a screen below where he left
+    }
+  }
+  if (!won && !doomed) {
+    collect();
+    // the game is won by touching the star itself, which hangs a small jump above the last platform
+    const g = level.goal;
+    if (Math.abs(elf.x - g.x - g.w / 2) < 14 && elf.y - 30 < g.y - STAR_LOW && elf.y > g.y - STAR_LOW - 10) end(false);
+  }
+  pops = pops.filter(p => (p.l -= dt) > 0); pops.forEach(p => p.y -= 16 * dt);
+  const before = cam;
+  cam += (camGoal() - cam) * Math.min(1, dt * (doomed ? 14 : 6));
+  puffs = puffs.filter(p => (p.l -= dt) > 0);
+  puffs.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; });
+  flakes.forEach(f => {
+    f.y -= (cam - before) * (f.z === 2 ? 1 : .6);
+    if (!calm) { f.y += f.v * dt; f.x += Math.sin(t / 900 + f.p) * 5 * dt; }
+    if (f.y > H) { f.y -= H + 2; f.x = Math.random() * W; } else if (f.y < -2) { f.y += H + 2; f.x = Math.random() * W; }
+  });
+  if (!calm) clouds.forEach(c => { c.x += c.v * dt; if (c.x > W + 4) c.x = -c.w - 4; });
+}
+function puff(n) { for (let i = 0; i < n; i++) puffs.push({x: elf.x + (Math.random() - .5) * 14, y: elf.y - 1, vx: (Math.random() - .5) * 50, vy: -10 - Math.random() * 25, l: .4}); }
+
+const KICK = ['kickA', 'jump', 'kickB', 'jump'];            // leg kicks, looped until he lands
+const DIGITS = {'+': ['...','.#.','###','.#.','...'], 0: ['###','#.#','#.#','#.#','###'], 1: ['.#.','##.','.#.','.#.','###'], 2: ['###','..#','###','#..','###'], 5: ['###','#..','###','..#','###']};
+const STAR = ['......#......','.....###.....','.....###.....','#############','.###########.','..#########..','...#######...','...#######...','..####.####..','..##.....##..'];
+function draw(t) {
+  const rise = Math.round(22 - H - cam), top = Math.round(cam);   // rise = how far the view has climbed
+  const skyTop = H - sky.height + Math.round(rise * SKY);
+  ctx.drawImage(sky, 0, skyTop);
+  drawFlight(t, skyTop);
+  clouds.forEach(c => {
+    const x = Math.round(c.x), y = Math.round(c.y + H + rise * .5), w = Math.round(c.w); if (y < -20 || y > H + 10) return;
+    ctx.fillStyle = '#6f8bc6'; ctx.fillRect(x, y, w, 5); ctx.fillRect(x + 5, y - 4, w - 14, 5); ctx.fillRect(x + 9, y - 8, Math.round(w * .35), 5);
+    ctx.fillStyle = '#93abdc'; ctx.fillRect(x + 1, y, w - 5, 1); ctx.fillRect(x + 6, y - 4, w - 18, 2); ctx.fillRect(x + 10, y - 8, Math.round(w * .3), 2);
+  });
+  if (rise * FAR < 90) ctx.drawImage(far, 0, Math.round(rise * FAR));
+  if (rise < 130) {
+    ctx.drawImage(near, 0, rise);
+    bulbs.forEach(([x, y, c, i]) => { ctx.fillStyle = calm || Math.floor(t / 600 + i) % 3 ? c : '#0c3d2a'; ctx.fillRect(x, y - top, 2, 2); });
+  }
+  drawHerd(t, top);
+  ctx.fillStyle = '#ffffff';
+  const flake = f => ctx.fillRect(Math.floor(f.x), Math.floor(f.y), f.z, f.z);
+  flakes.forEach(f => f.z === 1 && flake(f));
+  for (const p of level.list) if (p.y - top > -12 && p.y - top < H + 2) ctx.drawImage(p.img, p.x - 1, p.y - top - 1);
+  for (const q of level.toys) if (!taken.has(q.i) && q.y - top > -4 && q.y - top < H + 20) {
+    const im = TOYS[q.kind].img, bob = calm ? 0 : Math.round(Math.sin(t / 300 + q.i) * .9 + .9);
+    ctx.drawImage(im, q.x - (im.width >> 1), q.y - top - im.height - bob);
+  }
+  const s = level.goal, held = won && !dead;             // once grabbed, he carries it over his head
+  const sx = Math.round(held ? elf.x : s.x + s.w / 2) - 6, sy = held ? Math.round(elf.y) - top - 44 : s.y - top - STAR_LOW - 10 + (calm ? 0 : Math.round(Math.sin(t / 350) * 2));
+  if (sy < H) STAR.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') { ctx.fillStyle = i + j < 9 ? '#fff4cf' : j > 6 ? '#e0a512' : '#ffd23e'; ctx.fillRect(sx + i, sy + j, 1, 1); } }));
+  const below = level.list.reduce((m, p) => p.y >= elf.y && over(p) ? Math.min(m, p.y) : m, 0);
+  const up = Math.min(6, Math.floor((below - elf.y) / 10));
+  ctx.fillStyle = '#a9bfe6'; ctx.fillRect(Math.round(elf.x) - 7 + up, below - top - (below ? 0 : 1), 14 - up * 2, 2);
+  const walking = elf.floor && Math.abs(elf.vx) > 8;
+  const pose = !elf.floor ? KICK[Math.floor(elf.air / .08) % 4] : walking ? (Math.floor(elf.step / 8) % 2 ? 'pass' : 'stride') : 'stand';
+  if (dead) ctx.drawImage(flat, Math.round(elf.x) - 16, Math.round(elf.y) - top - flat.height + 2);
+  else ctx.drawImage(sprite(pose, t % 3400 < 130 ? 1 : 0, elf.flip, fatness()), Math.round(elf.x) - 11 - PAD, Math.round(elf.y) - top - SH + 2 - (pose === 'pass' ? 1 : 0));
+  puffs.forEach(p => { ctx.fillStyle = p.c || '#ffffff'; ctx.fillRect(Math.floor(p.x), Math.floor(p.y) - top, 2, 2); });
+  pops.forEach(p => [...p.text].forEach((ch, n) => DIGITS[ch].forEach((row, j) => [...row].forEach((c, i) => {
+    if (c !== '#') return; const x = Math.round(p.x) - p.text.length * 4 + n * 8 + i * 2, y = Math.round(p.y) - top + j * 2;
+    ctx.fillStyle = '#1b1430'; ctx.fillRect(x + 1, y + 1, 2, 2); ctx.fillStyle = '#ffd23e'; ctx.fillRect(x, y, 2, 2);
+  }))));
+  ctx.fillStyle = '#ffffff'; flakes.forEach(f => f.z === 2 && flake(f));
+  showTime();
+}
+
+/* ---------- Input ---------- */
+const map = {ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump', Space:'jump'};
+const press = (a, on) => { el(a).classList.toggle('on', on); if (a === 'jump') { if (on) jumpAsked = performance.now() + 120; } else keys[a] = on; };
+addEventListener('keydown', e => { const a = map[e.code]; if (!a || won) return; e.preventDefault(); if (!e.repeat) press(a, true); });
+addEventListener('keyup', e => { const a = map[e.code]; if (a) { if (!won) e.preventDefault(); press(a, false); } });
+['left', 'right', 'jump'].forEach(a => {
+  const b = el(a);
+  b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(a, true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, () => press(a, false)));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+});
+function letGo() { ['left', 'right', 'jump'].forEach(a => press(a, false)); }
+addEventListener('blur', letGo);
+document.addEventListener('visibilitychange', letGo);
+['again', 'new'].forEach(id => el(id).addEventListener('click', () => { newGame(); el(id).blur(); }));
+
+/* ---------- Loop ---------- */
+let last = 0;
+function frame(t) { const dt = Math.max(0, Math.min(.033, (t - last) / 1000)); last = t; update(dt, t); draw(t); requestAnimationFrame(frame); }
+function start(saved) {
+  resize();
+  if (saved && saved.seed && !saved.won) {              // the page was refreshed mid-climb: carry on
+    newGame(saved.seed); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); showToys(); warned = !!saved.warned; setTimeout(checkFull);
+    clock = saved.clock || 0; elf.y = saved.y; elf.x = saved.at * W; if (elf.y < -12) settle(); else elf.y = 0; cam = camGoal();
+  } else newGame();
+  const ro = new ResizeObserver(() => { if (stage.clientWidth) resize(); }); ro.observe(stage);
+  requestAnimationFrame(frame);
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({seed: level.seed, H: level.H, at: elf.x / W, y: elf.y, clock, won, warned, taken: [...taken]}));
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+}
+</script>
+</body>
+</html>
