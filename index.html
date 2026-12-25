@@ -86,7 +86,7 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
   <canvas id="game" role="img" aria-label="Pixel-art Christmas elf climbing snow-topped platforms from a village into the night sky"></canvas>
   <p id="advisory" role="alert" hidden>Winter weather advisory</p>
   <button id="storm" role="switch" aria-checked="false"><i></i><span>Winter weather advisory mode<br><small>Double points, double trouble</small></span></button>
-  <p id="full" role="status" hidden>Too full to reach the star! Keep scoring, or start a new game.</p>
+  <p id="full" role="status" hidden>Wider than a reindeer! Keep scoring, or start a new game.</p>
   <section id="scores" role="dialog" aria-labelledby="scores-title" hidden>
     <h2 id="scores-title">Top 3</h2><ol class="top"></ol><p class="where" role="status"></p>
     <button id="close">Close</button>
@@ -998,7 +998,7 @@ let warned = false, warnTimer = 0;
 function checkFull() {                                  // warn once per game, for four seconds
   if (warned || won || doomed || treats < 1 || canReach(level.goal)) return;
   const bike = !bikeUsed && level.bike && canReach(level.bike.p);
-  el('full').textContent = `Too full to reach the star! ${!bike ? 'Keep scoring, or start a new game.' : level.bike.y > elf.y + 8 ? 'Carefully jump down to the bike and work out.' : 'Find the bike and work out.'}`;
+  el('full').textContent = `Wider than a reindeer! ${!bike ? 'Keep scoring, or start a new game.' : level.bike.y > elf.y + 8 ? 'Carefully jump down to the bike and work out.' : 'Find the bike and work out.'}`;
   warned = true; el('full').hidden = false;
   warnTimer = setTimeout(() => { el('full').hidden = true; }, 4000);
 }
