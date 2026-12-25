@@ -262,6 +262,20 @@ const SOUNDS = {
     tone(ac, out, t + .62, .42, 659, 659, .2, 'triangle');
   },
   bell(ac, out, t) { [[1568, .3], [3136, .12], [4400, .06]].forEach(([hz, loud]) => tone(ac, out, t, .7, hz, hz, loud, 'sine')); },   // confirms the sound is on
+  riff(ac, out, t) {                                    // electric guitar: galloping low chugs, two power chords, then a screaming lead
+    const dirt = ac.createWaveShaper(), curve = new Float32Array(513), cab = ac.createBiquadFilter(), body = ac.createBiquadFilter(), loud = ac.createGain();
+    for (let i = 0; i < 513; i++) curve[i] = Math.tanh((i / 256 - 1) * 12);
+    dirt.curve = curve; body.type = 'highpass'; body.frequency.value = 90; cab.type = 'lowpass'; cab.frequency.value = 3400; cab.Q.value = 1.2; loud.gain.value = .2;
+    dirt.connect(body); body.connect(cab); cab.connect(loud); loud.connect(out);
+    const chord = (at, long, hz) => [1, 1.498, 2].forEach(m => tone(ac, dirt, t + at, long, hz * m, hz * m, .3, 'sawtooth'));
+    const lead = (at, long, from, to = from) => { tone(ac, dirt, t + at, long, from, to, .45, 'sawtooth'); return tone(ac, dirt, t + at, long, from * 1.004, to * 1.004, .3, 'square'); };
+    [0, .09, .18].forEach(at => chord(at, .07, 82.4));
+    chord(.29, .2, 98); chord(.5, .24, 73.4);
+    [[.76, 659], [.85, 784], [.94, 988], [1.03, 1175]].forEach(([at, hz]) => lead(at, .1, hz));
+    lead(1.13, .16, 1175, 1319);                        // bend up into the last note
+    const last = lead(1.28, .75, 1319), shake = ac.createOscillator(), depth = ac.createGain();
+    shake.frequency.value = 6.5; depth.gain.value = 22; shake.connect(depth); depth.connect(last.frequency); shake.start(t + 1.4); shake.stop(t + 2.05);
+  },
   tick(ac, out, t) { tone(ac, out, t, .05, 1500, 1100, .22); rush(ac, out, t, .02, 5000, 3000, .3, 'highpass'); }
 };
 function play(name) {
@@ -450,7 +464,7 @@ function drawHerd(t, top) {
 }
 
 /* ---------- Toys to collect ---------- */
-const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a', V:'#9a5be0', v:'#6f37b4', Y:'#ffd23e', s:'#dfe9ff', p:'#c47a35'};
+const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a', V:'#9a5be0', v:'#6f37b4', Y:'#ffd23e', s:'#dfe9ff', p:'#c47a35', h:'#d8553a', H:'#a53a26', x:'#ff3fb4', z:'#3fe070', N:'#f3d9a4'};
 const TOYS = [
   {name: 'teddy bears', sound: 'squeeze', points: 100, art: ['.bb.....bb.','bbbbbbbbbbb','.bbbbbbbbb.','.bbEbbbEbb.','.bblllllbb.','.bbllEllbb.','..brrrrrb..','.bbblllbbb.','bbblllllbbb','.bbblllbbb.','.lbb...bbl.']},
   {name: 'footballs', sound: 'whistle', points: 50, art: ['....ooooo....','..ooooooooo..','.owoowowoowo.','oowowwwwwowoo','dowoowowoowod','.dwooooooowd.','..ddooooodd..','....ddddd....']},
@@ -461,9 +475,12 @@ const TOYS = [
   {name: 'chocolate chip cookie', sound: 'munch', treat: 3, slow: .02, art: ['...CCCC...','.CCCcCCCC.','.CcCCCCcC.','CCCCCcCCCC','CCcCCCCCCS','CCCCCCcCcS','.CCcCCCCS.','.SCCCCcSS.','...SSSS...']},
   // these two drift down by parachute; the pretzel weighs the same as the cookie
   {name: 'wrapped gift', sound: 'powerup', points: 350, art: ['......rrrwwwrrr......','...rrrrrwwwwwrrrrr...','..wrrrrrwwwwwrrrrrw..','.wwrrrrrwwwwwrrrrrww.','.wwrrrrrwwwwwrrrrrww.','.ww..rr..www..rr..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','......YY.YYY.YY......','.......YYYYYYY.......','....VVVVVYYYVVVVV....','....VVVVVYYYVVVVV....','....vvvvvYYYvvvvv....','.....VVVVYYYVVVV.....','.....VVVVYYYVVVV.....','.....YYYYYYYYYYY.....','.....VVVVYYYVVVV.....','.....vvvvYYYvvvv.....']},
-  {name: 'pretzel', sound: 'munch', treat: 3, slow: .02, art: ['......mmmwwwmmm......','...mmmmmwwwwwmmmmm...','..wmmmmmwwwwwmmmmmw..','.wwmmmmmwwwwwmmmmmww.','.wwmmmmmwwwwwmmmmmww.','.ww..mm..www..mm..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','......ppp...ppp......','.....ppwpp.ppwpp.....','....pp...ppp...pp....','....pw..pp.pp..wp....','....pp.pp...pp.pp....','.....ppwp...pwpp.....','......ppp...ppp......','.....pp.ppwpp.pp.....','........ppppp........']}
+  {name: 'pretzel', sound: 'munch', treat: 3, slow: .02, art: ['......mmmwwwmmm......','...mmmmmwwwwwmmmmm...','..wmmmmmwwwwwmmmmmw..','.wwmmmmmwwwwwmmmmmww.','.wwmmmmmwwwwwmmmmmww.','.ww..mm..www..mm..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','......ppp...ppp......','.....ppwpp.ppwpp.....','....pp...ppp...pp....','....pw..pp.pp..wp....','....pp.pp...pp.pp....','.....ppwp...pwpp.....','......ppp...ppp......','.....pp.ppwpp.pp.....','........ppppp........']},
+  // always side by side on one icy platform
+  {name: 'hot dog', sound: 'munch', treat: 3, slow: .02, art: ['...ttttttttttt...','.ttttttttttttttt.','hhhYYhhhYYhhhYYhh','hhYhhYhYhhYhYhhYh','HYhhhhYhhhhYhhhYH','.ttttttttttttttt.','.utttttttttttttu.','..uuuuuuuuuuuuu..']},
+  {name: 'axe guitar', sound: 'riff', points: 500, edge: '#1d1040', art: ['......zz.......','......zzz......','......zz.......','.......N.......','.......N.......','.......N.......','.......N.......','.......N.......','x......N......z','xxx....N....zzz','xxxxx..N..zzzzz','.xxxxxxNzzzzzz.','..xxxxwwwzzzz..','..xxxxxNzzzzz..','..xxxxwwwzzzz..','.xxxxxxwzzzzzz.','.xxxxx...zzzzz.','xxxx.......zzzz','xx...........zz']}
 ];
-const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7;
+const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9;
 for (const toy of TOYS) {
   const a = toy.art, w = a[0].length, c = toy.img = document.createElement('canvas'); c.width = w + 2; c.height = a.length + 2;
   const g = c.getContext('2d'), on = (x, y) => a[y] && a[y][x] && a[y][x] !== '.';
@@ -569,6 +586,15 @@ function makeLevel(seed, W, H) {
     toys.push({i: 1001, kind: COOKIE, x: at(18), y: ledge.y}, {i: 1000, kind: CONSOLE, x: at(ledge.w - 8), y: ledge.y});
   }
   for (const p of list) p.ice = p.y <= -(screens - ICY_SCREENS) * H;
+  // the guitar and its hot dog: opposite ends of a random icy platform, a roomy and empty one if there is any
+  const any = random(seed ^ 0x71f3a9b5), icy = list.filter(p => p.ice && !p.goal && !p.ledge), busy = p => toys.some(q => q.y === p.y && q.x >= p.x && q.x <= p.x + p.w);
+  const roomy = icy.filter(p => p.w >= 34), free = roomy.filter(p => !busy(p)), widest = Math.max(...icy.map(p => p.w));
+  const pool = free.length ? free : roomy.length ? roomy : icy.filter(p => p.w === widest);
+  if (pool.length) {
+    const p = pool[Math.floor(any() * pool.length)], left = any() < .5;
+    for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === p.y && toys[i].x >= p.x && toys[i].x <= p.x + p.w) toys.splice(i, 1);
+    toys.push({i: 1002, kind: HOTDOG, x: left ? p.x + 5 : p.x + p.w - 5, y: p.y}, {i: 1003, kind: GUITAR, x: left ? p.x + p.w - 5 : p.x + 5, y: p.y});
+  }
   // parachutes: each opens above the view the first time he climbs past its height (counted in screens)
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
   toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)});
