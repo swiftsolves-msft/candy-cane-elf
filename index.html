@@ -294,6 +294,11 @@ const SOUNDS = {
     const last = lead(1.28, .75, 1319), shake = ac.createOscillator(), depth = ac.createGain();
     shake.frequency.value = 6.5; depth.gain.value = 22; shake.connect(depth); depth.connect(last.frequency); shake.start(t + 1.4); shake.stop(t + 2.05);
   },
+  warble(ac, out, t) {                                  // flying saucer: a wobbling theremin that swoops away
+    const o = tone(ac, out, t, .95, 520, 1500, .34, 'sine'), o2 = tone(ac, out, t, .95, 780, 2250, .1, 'triangle'), wob = ac.createOscillator(), depth = ac.createGain();
+    wob.frequency.setValueAtTime(7, t); wob.frequency.linearRampToValueAtTime(19, t + .95); depth.gain.value = 130; wob.connect(depth); depth.connect(o.frequency); depth.connect(o2.frequency); wob.start(t); wob.stop(t + 1);
+    [0, .07, .14].forEach((d, i) => tone(ac, out, t + .92 + d, .06, 1760 + i * 440, 1760 + i * 440, .16));
+  },
   tick(ac, out, t) { tone(ac, out, t, .05, 1500, 1100, .22); rush(ac, out, t, .02, 5000, 3000, .3, 'highpass'); }
 };
 function play(name) {
@@ -482,7 +487,7 @@ function drawHerd(t, top) {
 }
 
 /* ---------- Toys to collect ---------- */
-const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a', V:'#9a5be0', v:'#6f37b4', Y:'#ffd23e', s:'#dfe9ff', p:'#c47a35', h:'#d8553a', H:'#a53a26', x:'#ff3fb4', z:'#3fe070', N:'#f3d9a4'};
+const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a', V:'#9a5be0', v:'#6f37b4', Y:'#ffd23e', s:'#dfe9ff', p:'#c47a35', h:'#d8553a', H:'#a53a26', x:'#ff3fb4', z:'#3fe070', N:'#f3d9a4', a:'#a6ecff'};
 const TOYS = [
   {name: 'teddy bears', sound: 'squeeze', points: 100, art: ['.bb.....bb.','bbbbbbbbbbb','.bbbbbbbbb.','.bbEbbbEbb.','.bblllllbb.','.bbllEllbb.','..brrrrrb..','.bbblllbbb.','bbblllllbbb','.bbblllbbb.','.lbb...bbl.']},
   {name: 'footballs', sound: 'whistle', points: 50, art: ['....ooooo....','..ooooooooo..','.owoowowoowo.','oowowwwwwowoo','dowoowowoowod','.dwooooooowd.','..ddooooodd..','....ddddd....']},
@@ -496,10 +501,12 @@ const TOYS = [
   {name: 'pretzel', sound: 'munch', treat: 3, slow: .02, art: ['......mmmwwwmmm......','...mmmmmwwwwwmmmmm...','..wmmmmmwwwwwmmmmmw..','.wwmmmmmwwwwwmmmmmww.','.wwmmmmmwwwwwmmmmmww.','.ww..mm..www..mm..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','......ppp...ppp......','.....ppwpp.ppwpp.....','....pp...ppp...pp....','....pw..pp.pp..wp....','....pp.pp...pp.pp....','.....ppwp...pwpp.....','......ppp...ppp......','.....pp.ppwpp.pp.....','........ppppp........']},
   // always side by side on one icy platform
   {name: 'hot dog', sound: 'munch', treat: 3, slow: .02, art: ['...ttttttttttt...','.ttttttttttttttt.','hhhYYhhhYYhhhYYhh','hhYhhYhYhhYhYhhYh','HYhhhhYhhhhYhhhYH','.ttttttttttttttt.','.utttttttttttttu.','..uuuuuuuuuuuuu..']},
-  {name: 'axe guitar', sound: 'riff', points: 500, edge: '#1d1040', art: ['......zz.......','......zzz......','......zz.......','.......N.......','.......N.......','.......N.......','.......N.......','.......N.......','x......N......z','xxx....N....zzz','xxxxx..N..zzzzz','.xxxxxxNzzzzzz.','..xxxxwwwzzzz..','..xxxxxNzzzzz..','..xxxxwwwzzzz..','.xxxxxxwzzzzzz.','.xxxxx...zzzzz.','xxxx.......zzzz','xx...........zz']}
+  {name: 'axe guitar', sound: 'riff', points: 500, edge: '#1d1040', art: ['......zz.......','......zzz......','......zz.......','.......N.......','.......N.......','.......N.......','.......N.......','.......N.......','x......N......z','xxx....N....zzz','xxxxx..N..zzzzz','.xxxxxxNzzzzzz.','..xxxxwwwzzzz..','..xxxxxNzzzzz..','..xxxxwwwzzzz..','.xxxxxxwzzzzzz.','.xxxxx...zzzzz.','xxxx.......zzzz','xx...........zz']},
+  // zigzags up past him, twice as fast as the gifts fall
+  {name: 'alien spaceship', sound: 'warble', points: 1000, art: ['........aaaaa........','.......aazzzaa.......','.......azKzKza.......','.......aazzzaa.......','....GGGGGGGGGGGGG....','..GGGGGGGGGGGGGGGGG..','.GYGGGxGGGYGGGxGGGYG.','..DDDDDDDDDDDDDDDDD..','....DDDDDDDDDDDDD....','......a.......a......']}
 ];
 const BIKE = {edge: '#c3c9d6', art: ['................GGG.....','...............G.k......','................kk......','................kk......','....kkkkkk......kk......','.....kkkk.......kk......','.......G.......kk.......','.......G.......kk.......','.......GrrrrrrrrDDDD....','.......Gr.....rDD..DD...','......rrr....rDD....DD..','......rr.r..r.D......D..','.....rr...rr..D......D..','.....rr...rr..D......D..','....rr........D......D..','....rr........DD....DD..','...rr..........DD..DD...','...rr...........DDDD....','..kkkkkkkkkkkkkkkkkkkk..']};
-const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9;
+const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9, SHIP = 10;
 for (const toy of [...TOYS, BIKE]) {
   const a = toy.art, w = a[0].length, c = toy.img = document.createElement('canvas'); c.width = w + 2; c.height = a.length + 2;
   const g = c.getContext('2d'), on = (x, y) => a[y] && a[y][x] && a[y][x] !== '.';
@@ -627,7 +634,8 @@ function makeLevel(seed, W, H) {
   if (spot) for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === spot.y && toys[i].x >= spot.x && toys[i].x <= spot.x + spot.w) toys.splice(i, 1);
   // parachutes: each opens above the view the first time he climbs past its height (counted in screens)
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
-  toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)});
+  toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)},
+    {i: 2004, kind: SHIP, float: after(4.55, 7.3), rise: true});   // enters below the view, on screens 5 to 8
   return {seed, screens, H, W, top, goal, list, ledge, toys, storm: stormy, bike: spot ? {p: spot, x: Math.round(spot.x + spot.w / 2), y: spot.y} : null};
 }
 
@@ -859,10 +867,18 @@ function updateDrift(dt) {
       if (doomed || won || elf.y > -q.float) continue;
       const reach = Math.min(90, W * .5), aside = (30 + Math.random() * (reach - 30)) * (Math.random() < .5 ? -1 : 1);   // off to one side, but close enough to get to
       let x = elf.x + aside; if (x < 24 || x > W - 24) x = elf.x - aside;
-      d = drift[q.i] = {at: Math.max(24, Math.min(W - 24, x)) / W, y: cam - 4, age: Math.random() * 6, gone: false};
+      d = drift[q.i] = {at: Math.max(24, Math.min(W - 24, x)) / W, y: q.rise ? cam + H + 14 : cam - 4, age: Math.random() * 6, gone: false};
     }
     if (d.gone) continue;
-    d.age += dt; d.y += DRIFT_SPEED * dt; if (d.y > cam + H + 60) d.gone = true;                                       // missed
+    d.age += dt;
+    if (q.rise) {                                       // sharp zigzags, straight up at double speed
+      d.y -= DRIFT_SPEED * 2 * dt; if (d.y < cam - 6) d.gone = true;
+      const swing = Math.abs((d.age / 1.1 % 2) - 1) * 2 - 1;
+      q.x = Math.round(Math.max(15, Math.min(W - 15, d.at * W + swing * 36))); q.y = Math.round(d.y);
+      if (Math.random() < dt * 14) puffs.push({x: q.x + (Math.random() - .5) * 10, y: q.y + 1, vx: 0, vy: 15, l: .35, c: Math.random() < .5 ? '#a6ecff' : '#3fe070'});
+      continue;
+    }
+    d.y += DRIFT_SPEED * dt; if (d.y > cam + H + 60) d.gone = true;                                       // missed
     q.x = Math.round(d.at * W + Math.sin(d.age * 1.4) * 9); q.y = Math.round(d.y);
   }
 }
