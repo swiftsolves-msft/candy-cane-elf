@@ -1034,8 +1034,8 @@ function checkFull() {                                  // warn once per game, f
 }
 const fatness = () => Math.min(storm() ? 20 : 13, boost() * Math.ceil(treats < 9 ? treats : 8 + (treats - 8) / 2));   // extra pixels round the belt
 // True while he is falling and whatever is under him now is too far down to survive. Steering over a safe platform rights him.
-/* The workout: stand still on the bike with some belly to lose. Five seconds of pedalling, five of weights; the clock keeps running */
-const WORKOUT = 10;
+/* The workout: stand still on the bike with some belly to lose. Half of it pedalling, half lifting weights; the clock keeps running */
+const WORKOUT = 6;
 function updateWorkout(dt) {
   const b = level.bike;
   if (!work) {
@@ -1066,7 +1066,7 @@ function drawWorkout(t, top) {
     ctx.drawImage(sprite(bob ? 'rideA' : 'rideB', blink, 0, fat), x - 15 - PAD, y - 9 - SH + 2 - bob);
     line(x + side - 4, y - 21 - bob, x + 4, y - 18, '#147033'); ctx.fillStyle = '#ffd0a6'; ctx.fillRect(x + 4, y - 19, 3, 3);
   } else {
-    const up = (1 - Math.cos((work.time - WORKOUT / 2) * Math.PI * 1.6)) / 2, bar = Math.round(y - 17 - up * 20);   // four slow presses
+    const up = (1 - Math.cos((work.time - WORKOUT / 2) * Math.PI * 4 / 3)) / 2, bar = Math.round(y - 17 - up * 20);   // two full presses
     ctx.drawImage(sprite('lift', blink, 0, fat), x - 11 - PAD, y - SH + 2);
     for (const s of [-1, 1]) { line(x + s * side - 1, y - 14, x + s * (side + 4) - 1, bar, '#1b8a3b'); }
     ctx.fillStyle = '#1b1430'; ctx.fillRect(x - 21, bar - 1, 42, 3); ctx.fillStyle = '#cdd3df'; ctx.fillRect(x - 20, bar, 40, 1);
