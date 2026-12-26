@@ -558,10 +558,12 @@ const TOYS = [
   {name: 'alien spaceship', sound: 'warble', points: 1000, art: ['........aaaaa........','.......aazzzaa.......','.......azKzKza.......','.......aazzzaa.......','....GGGGGGGGGGGGG....','..GGGGGGGGGGGGGGGGG..','.GYGGGxGGGYGGGxGGGYG.','..DDDDDDDDDDDDDDDDD..','....DDDDDDDDDDDDD....','......a.......a......']},
   // handed over by the T-rex, never found lying about
   {name: 'gold present', sound: 'powerup', points: 400, art: ['..rr.rrr.rr..','...rrrrrrr...','YYYYYrrrYYYYY','YYYYYrrrYYYYY','OOOOOrrrOOOOO','.YYYYrrrYYYY.','.YYYYrrrYYYY.','.rrrrrrrrrrr.','.YYYYrrrYYYY.','.OOOOrrrOOOO.']},
+  // the aliens' revenge: drops the moment their ship is caught, and behaves just like the pretzel
+  {name: 'pizza', sound: 'munch', treat: 3, slow: .02, art: ['......zzzwwwzzz......','...zzzzzwwwwwzzzzz...','..wzzzzzwwwwwzzzzzw..','.wwzzzzzwwwwwzzzzzww.','.wwzzzzzwwwwwzzzzzww.','.ww..zz..www..zz..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','........uuuuu........','......uutttttuu......','.....uttYYqYYttu.....','....utYrYYqYYrYtu....','...utYrrrYqYrrrYtu...','...utqYrYYqYYrYqtu...','..utYYqqYYqYYqqYYtu..','..utYrYYqqqqqYYrYtu..','..utrrrYYYqYYYrrrtu..','..utYrYYqqqqqYYrYtu..','..utYYqqYYqYYqqYYtu..','...utqYrYYqYYrYqtu...','...utYrrrYqYrrrYtu...','....utYrYYqYYrYtu....','.....uttYYqYYttu.....','......uutttttuu......','........uuuuu........']},
   {name: 'pinball prize', sound: 'jackpot', points: 275, treat: 1, art: ['Y']}
 ];
 const BIKE = {edge: '#c3c9d6', art: ['................GGG.....','...............G.k......','................kk......','................kk......','....kkkkkk......kk......','.....kkkk.......kk......','.......G.......kk.......','.......G.......kk.......','.......GrrrrrrrrDDDD....','.......Gr.....rDD..DD...','......rrr....rDD....DD..','......rr.r..r.D......D..','.....rr...rr..D......D..','.....rr...rr..D......D..','....rr........D......D..','....rr........DD....DD..','...rr..........DD..DD...','...rr...........DDDD....','..kkkkkkkkkkkkkkkkkkkk..']};
-const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9, SHIP = 10, GOLD = 11, PRIZE = 12;
+const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9, SHIP = 10, GOLD = 11, PIZZA = 12, PRIZE = 13;
 for (const toy of [...TOYS, BIKE]) {
   const a = toy.art, w = a[0].length, c = toy.img = document.createElement('canvas'); c.width = w + 2; c.height = a.length + 2;
   const g = c.getContext('2d'), on = (x, y) => a[y] && a[y][x] && a[y][x] !== '.';
@@ -732,7 +734,7 @@ function makeLevel(seed, W, H) {
   // parachutes: each opens above the view the first time he climbs past its height (counted in screens)
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
   toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)},
-    {i: 2004, kind: SHIP, float: after(4.55, 7.3), rise: true});   // enters below the view, on screens 5 to 8
+    {i: 2004, kind: SHIP, float: after(4.55, 7.3), rise: true}, {i: 2005, kind: PIZZA, float: 1, after: 2004});   // enters below the view, on screens 5 to 8
   return {seed, screens, H, W, top, goal, list, ledge, toys, rex, pinball: hall ? {p: hall, x: hall.x + hall.w - 12, y: hall.y} : null, storm: stormy, bikes: [spot, spot2].flatMap((p, n) => p ? [{n, p, x: Math.round(p.x + p.w / 2), y: p.y}] : [])};
 }
 
@@ -955,14 +957,14 @@ function showToys() {
   treats -= burned.treats; slowed = Math.max(0, slowed - burned.slow);
   el('score').textContent = `Score ${score}`;
 }
-const DRIFT_SPEED = 21, MAGNET = 20;                    // the pretzel is pulled sideways towards him, much slower than he walks
+const DRIFT_SPEED = 21, MAGNET = 20;                    // the pretzel and pizza are pulled sideways towards him, much slower than he walks
 let drift = {};                                         // parachutes that have opened this game, by toy number
 const inPlay = q => !taken.has(q.i) && !q.given && (!q.float || (drift[q.i] && !drift[q.i].gone));
 function updateDrift(dt) {
   for (const q of level.toys) if (q.float && !taken.has(q.i)) {
     let d = drift[q.i];
     if (!d) {
-      if (doomed || won || elf.y > -q.float) continue;
+      if (doomed || won || (q.after ? !taken.has(q.after) : elf.y > -q.float)) continue;
       const reach = Math.min(90, W * .5), aside = (30 + Math.random() * (reach - 30)) * (Math.random() < .5 ? -1 : 1);   // off to one side, but close enough to get to
       let x = elf.x + aside; if (x < 24 || x > W - 24) x = elf.x - aside;
       d = drift[q.i] = {at: Math.max(24, Math.min(W - 24, x)) / W, y: q.rise ? cam + H + 14 : cam - 4, age: Math.random() * 6, gone: false};
@@ -976,7 +978,7 @@ function updateDrift(dt) {
       if (Math.random() < dt * 14) puffs.push({x: q.x + (Math.random() - .5) * 10, y: q.y + 1, vx: 0, vy: 15, l: .35, c: Math.random() < .5 ? '#a6ecff' : '#3fe070'});
       continue;
     }
-    if (q.kind === PRETZEL && d.y < elf.y - 4) {        // the pull ends once it has sunk past his feet
+    if ((q.kind === PRETZEL || q.kind === PIZZA) && d.y < elf.y - 4) {        // the pull ends once it has sunk past his feet
       const gapX = elf.x - d.at * W, pull = Math.min(Math.abs(gapX), MAGNET * dt);
       d.at = Math.max(16, Math.min(W - 16, d.at * W + Math.sign(gapX) * pull)) / W;
     }

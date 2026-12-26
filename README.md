@@ -14,7 +14,7 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - Every game builds a new random climb, 8 to 12 screens tall.
 - Teddy bears are worth 100 points, footballs 50, and the hidden game console 250.
 - Two wrapped gifts float down by parachute between screens 4 and 8, worth 350 each.
-- An alien spaceship zigzags upwards once a game between screens 5 and 8. Catch it for 1,000 points, or 2,000 in a storm.
+- An alien spaceship zigzags upwards once a game between screens 5 and 8. Catch it for 1,000 points, or 2,000 in a storm. The moment you do, a pizza parachutes in and drifts toward him like the pretzel, with the same cost.
 - In one game out of three, a T-rex in a Christmas hat waits on a platform between screens 2 and 4. Visit him for a gold present worth 400.
 - A pinball machine stands on one platform. Stand still at it to play for 6 seconds: 275 points, but a little more belly.
 - An 80s axe guitar worth 500 sits on one of the icy platforms, always next to a hot dog.
