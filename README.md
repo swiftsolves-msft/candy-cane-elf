@@ -16,7 +16,7 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - Two wrapped gifts float down by parachute between screens 4 and 8, worth 350 each.
 - An alien spaceship zigzags upwards once a game between screens 5 and 8. Catch it for 1,000 points, or 2,000 in a storm.
 - An 80s axe guitar worth 500 sits on one of the icy platforms, always next to a hot dog.
-- Pie, cocoa, cookies, the hot dog and the parachuting pretzel make the elf fatter, weaken his jump and slow him down. Eat too many and he can't reach the star.
+- Pie, cocoa, cookies, the hot dog and the parachuting pretzel (which drifts toward him like a magnet) make the elf fatter, weaken his jump and slow him down. Eat too many and he can't reach the star.
 - The platforms on the last 2 screens are icy, so he skids.
 - One game in 20 is a foggy storm night: double points, but double belly, float and food penalties, and every platform is slick. Or switch on Winter weather advisory mode before your first move to play one any time. Those scores count too.
 - An exercise bike waits on a platform between screens 3 and 5. Stand still on it to work out for 10 seconds and lose all the fat. The timer keeps running.
