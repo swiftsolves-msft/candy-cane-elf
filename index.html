@@ -952,6 +952,8 @@ function advise(on) {                                   // the storm banner: onc
   if (on) adviceTimer = setTimeout(() => { el('advisory').hidden = true; }, 4000);
 }
 function newGame(seed = Math.floor(Math.random() * 2 ** 31), sameSong = false) {
+  if (level && !won) tellGame();                        // the climb he is leaving behind
+  playId = Math.random().toString(36).slice(2, 12) + Date.now().toString(36); furthest = 1;
   level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
   cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; arcade = null; waitAt = 0; bikesUsed = []; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
@@ -1109,7 +1111,21 @@ function loadLocal() {
   shared = false; size = TOP_SIZE; allTime = null;
   try { const saved = JSON.parse(localStorage.getItem(TOP_KEY)); if (Array.isArray(saved)) top3 = tidy(saved); } catch {}   // storage blocked: the list lasts until the page closes
 }
+/* Play statistics for the game's owner: one line per visit, one per game. No names and nothing typed in */
+let canCount = false, playId = '', furthest = 1;
+function tell(line) {
+  if (!canCount) return; const text = JSON.stringify({...line, phone: matchMedia('(pointer:coarse)').matches}), to = SCORES_URL.replace(/\/+$/, '') + '/api/play';
+  try { if (!navigator.sendBeacon || !navigator.sendBeacon(to, text)) fetch(to, {method: 'POST', body: text, keepalive: true}).catch(() => {}); } catch {}
+}
+function tellGame() {                                   // may be sent again as the game goes on; the server keeps the latest
+  if (!moving || !playId) return;
+  const got = {}; for (const q of level.toys) if (taken.has(q.i)) { const n = TOYS[q.kind].name; got[n] = (got[n] || 0) + 1; }
+  tell({kind: 'game', id: playId, result: !won ? 'quit' : !dead ? 'star' : doomed ? 'time' : 'splat', seconds: clock, score, screens: level.screens, reached: furthest, storm: storm(), workouts: bikesUsed.length, got});
+}
+addEventListener('pagehide', tellGame);
+document.addEventListener('visibilitychange', () => { if (document.hidden) tellGame(); });
 function takeLists(all) {
+  if (all.stats && !canCount) { canCount = true; tell({kind: 'visit'}); }
   canSay = !!all.feedback; size = all.size || 3; resets = all.resets || ''; top3 = tidy(all.top); allTime = Array.isArray(all.all) ? tidy(all.all) : null; shared = true;
 }
 function loadTop() {
@@ -1190,6 +1206,7 @@ function showResult(splat, delay) {
   setTimeout(async () => {
     await Promise.race([ready, new Promise(go => setTimeout(go, 2500))]);   // a slow server can't hold up the result
     if (!won || g !== game) return;
+    tellGame();
     el('result').textContent = splat ? 'Splat!' : 'You reached the star!';
     el('final').textContent = `Score ${score}`;
     el('tally').textContent = doomed ? 'Time ran out before he reached the star.' : splat ? 'You fell more than a whole screen.' : `${medal ? `${medal.name} race medal +${medal.points * boost()}. ` : ''}Time bonus +${timeLeft * POINTS_PER_SECOND * boost()}.`;
@@ -1313,6 +1330,7 @@ function headedForSplat() {
 const TURN = Math.PI / 4, TURN_EVERY = .5;              // an eighth of a turn, twice a second
 const turns = () => elf.tumble > 0 ? 1 + Math.floor(elf.tumble / TURN_EVERY) : 0;
 function update(dt, t) {
+  furthest = Math.max(furthest, screenNow() + 1);
   updateShow(dt); updateHerd(dt); updateFlight(dt); updateDrift(dt);
   updateWorkout(dt); updateArcade(dt);
   const want = won || doomed || work || arcade ? 0 : (keys.right - keys.left) * walkSpeed();

@@ -33,7 +33,7 @@ done
 echo "Checking..."
 for try in $(seq 1 20); do
   if curl -fsS --max-time 20 "$URL/api/scores" 2>/dev/null; then echo; echo; echo "It works. Your scores address is:"; echo "  $URL"
-    echo; echo "PRIVATE: read player feedback here. Bookmark it, and don't share it:"; echo "  $URL/api/feedback/$KEY"; exit 0; fi
+    echo; echo "PRIVATE pages, only for you. Bookmark them, and don't share them:"; echo "  Feedback: $URL/api/feedback/$KEY"; echo "  Stats:    $URL/api/stats/$KEY"; exit 0; fi
   sleep 15
 done
 echo "Deployed, but it isn't answering yet. Try this address again in a few minutes: $URL/api/scores"; exit 1

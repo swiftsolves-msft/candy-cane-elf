@@ -34,6 +34,7 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
     name: 'default'
     resource scores 'tables' = { name: 'scores' }
     resource feedback 'tables' = { name: 'feedback' }
+    resource plays 'tables' = { name: 'plays' }
   }
 }
 
