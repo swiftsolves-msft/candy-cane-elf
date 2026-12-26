@@ -25,18 +25,18 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - Fall more than a whole screen, or run out of time, and he goes splat.
 - Each second left when he touches the star adds 10 points.
 - Race medals go by pace: gold (6 seconds a screen or faster) adds 500, silver (7) adds 250, bronze (8) adds 100. The timer's color shows the medal still within reach.
-- Reaching the star opens level 2, and the score carries over. A splat in level 1 ends the game there.
+- Reaching the star opens the Bonus Round, and the score carries over. A splat before the star ends the game there.
 - The top 10 scores are saved with your initials when the game ends. Tap the trophy to see them.
 
-## Level 2: the chimney
+## Bonus Round: the chimney
 
 - The elf climbs by himself. Left leaps to the left wall, right to the right wall.
 - Every second survived is worth 10 points, a parachuting present 250, and the alien ship (between 60 and 90 seconds in) 750.
-- Falling bricks and rising flames end the game. Then the total from both levels goes on the leaderboard.
+- Falling bricks and rising flames end the game. Then the combined total goes on the leaderboard.
 - Cupcakes, turkeys and candy canes make him fatter and slow his leap.
 - Every 15 seconds the chimney scrolls 20% faster and the flames rise 10% faster.
 
-Level 1 is in `index.html` and level 2 in `level2.html`, which `index.html` opens in a frame. There is no build step. Art, sounds and music are generated in code.
+The main climb is in `index.html` and the Bonus Round in `level2.html`, which `index.html` opens in a frame. There is no build step. Art, sounds and music are generated in code.
 
 ## Shared leaderboard
 
