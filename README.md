@@ -43,7 +43,7 @@ Without any setup, scores stay in each player's browser. To share one top 10 bet
 
 The game calls a small Azure Function (`api/`), and the function reads and writes an Azure Storage table with its own managed identity. There are no storage keys: `infra/main.bicep` turns key access off. Don't put a storage key in `index.html` or build one in from GitHub secrets, because everything GitHub Pages serves is public.
 
-The board starts afresh at 7 AM, 12 PM and 6 PM Eastern every day. Old boards stay in the table, each under its own partition key. To change the times, edit `RESETS` in `api/src/scores.js` and run `deploy.sh` again.
+There are two boards. Today's top 10 starts afresh at 7 AM Eastern and is always shown first; the all-time top 10 never resets and has its own tab. Past days stay in the table, each under its own partition key, such as `day-2026-12-26`. All-time scores are under `top`.
 
 The API can't tell a real score from a made-up one under the limit. Delete unwanted rows from the `scores` table in the Azure portal.
 

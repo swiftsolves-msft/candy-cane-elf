@@ -5,17 +5,14 @@ const { DefaultAzureCredential } = require('@azure/identity');
 const { randomUUID } = require('node:crypto');
 
 const SIZE = 10, MAX_SCORE = 20000;                      // a storm night can give about 10500; the rest is room for new collectibles
-// A fresh board starts at each of these hours, Eastern time (summer or winter). Nothing is deleted:
-// every board has its own partition in the table, such as 2026-12-25-18, and the game only sees the current one.
-const RESETS = [7, 12, 18], ZONE = 'America/New_York';
-const eastern = new Intl.DateTimeFormat('en-US', { timeZone: ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
-function board() {
-  const part = Object.fromEntries(eastern.formatToParts(new Date(Date.now())).map(p => [p.type, p.value])), hour = Number(part.hour);
-  const begun = RESETS.filter(h => h <= hour), next = RESETS.find(h => h > hour) ?? RESETS[0];
-  // before the first reset of the day, last evening's board is still running
-  const day = new Date(Date.UTC(Number(part.year), Number(part.month) - 1, Number(part.day) - (begun.length ? 0 : 1))).toISOString().slice(0, 10);
-  const start = begun.length ? begun[begun.length - 1] : RESETS[RESETS.length - 1];
-  return { key: `${day}-${String(start).padStart(2, '0')}`, resets: `${next % 12 || 12} ${next < 12 ? 'AM' : 'PM'} ET` };
+// Two boards. Today's starts afresh at 7 AM Eastern (summer or winter); the all-time one never resets.
+// Nothing is deleted: each day has its own partition in the table, such as day-2026-12-26, and all-time has 'top'.
+const ALL_TIME = 'top', RESET_HOUR = 7, RESETS = '7 AM ET';
+const eastern = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
+function today() {
+  const part = Object.fromEntries(eastern.formatToParts(new Date(Date.now())).map(p => [p.type, Number(p.value)]));
+  const day = new Date(Date.UTC(part.year, part.month - 1, part.day - (part.hour < RESET_HOUR ? 1 : 0)));   // before 7 AM it is still yesterday's board
+  return `day-${day.toISOString().slice(0, 10)}`;
 }
 
 // In Azure the function signs in as itself (managed identity), so there is no key to store or leak.
@@ -48,8 +45,11 @@ function tooMany(request) {
 
 const reply = (status, jsonBody) => ({ status, jsonBody, headers: { 'Cache-Control': 'no-store' } });
 
+const both = async day => { const [top, all] = await Promise.all([readTop(day), readTop(ALL_TIME)]); return { size: SIZE, resets: RESETS, top, all }; };   // top = today's
+const makes = (list, score) => list.length < SIZE || score > list[SIZE - 1].score;
+
 async function getScores(request, context) {
-  try { const { key, resets } = board(); return reply(200, { size: SIZE, resets, top: await readTop(key) }); }
+  try { return reply(200, await both(today())); }
   catch (e) { context.error(e); return reply(503, { error: 'Scores are unavailable' }); }
 }
 
@@ -59,11 +59,11 @@ async function addScore(request, context) {
   const name = body?.name, score = body?.score;
   if (typeof name !== 'string' || !/^[A-Z]{3}$/.test(name) || !Number.isInteger(score) || score < 1 || score > MAX_SCORE) return reply(400, { error: 'Send 3 capital letters and a whole score' });
   try {
-    const { key, resets } = board(), top = await readTop(key);
-    if (top.length === SIZE && score <= top[SIZE - 1].score) return reply(200, { size: SIZE, resets, id: null, top });   // someone beat it in the meantime
-    const id = rowKey(score);
-    await table().createEntity({ partitionKey: key, rowKey: id, name, score });
-    return reply(200, { size: SIZE, resets, id, top: await readTop(key) });
+    const day = today(), now = await both(day), daily = makes(now.top, score), ever = makes(now.all, score);
+    if (!daily && !ever) return reply(200, { ...now, id: null, ever: false });   // someone beat it in the meantime
+    const id = rowKey(score), row = { rowKey: id, name, score };
+    await Promise.all([daily && table().createEntity({ partitionKey: day, ...row }), ever && table().createEntity({ partitionKey: ALL_TIME, ...row })]);
+    return reply(200, { ...await both(day), id, ever });
   } catch (e) { context.error(e); return reply(503, { error: 'Scores are unavailable' }); }
 }
 

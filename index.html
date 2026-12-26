@@ -80,6 +80,9 @@ main #shut{position:absolute;top:8px;right:8px;width:44px;height:44px;background
 #win #oops{margin:8px 0 0;font-size:15px}
 #scores{position:absolute;z-index:2;left:50%;top:16px;transform:translateX(-50%);width:min(320px,calc(100% - 32px));max-height:calc(100% - 32px);display:flex;flex-direction:column;padding:16px 20px 24px;border-radius:12px;background:#7d0f20;box-shadow:0 0 0 4px #fff;text-align:center}
 #scores ol{overflow-y:auto;min-height:60px}#scores>:not(ol){flex:none}
+#tabs{display:flex;gap:8px;margin:0 0 10px}#tabs[hidden]{display:none}
+#scores #tabs button{flex:1;width:auto;height:44px;font-size:17px;background:#5a0a16;color:#f3cdd3;box-shadow:none;touch-action:manipulation}
+#scores #tabs button[aria-pressed=true]{background:#fff;color:#a3152a}
 #scores h2{margin:0 0 8px;font-size:28px;line-height:1.1}
 #scores #close{width:100%;height:52px;margin-top:14px;background:#ffd23e;color:#3d2600;touch-action:manipulation}
 #oops[hidden],#scores[hidden],#record[hidden],#board[hidden],#again[hidden]{display:none}
@@ -123,7 +126,7 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
   </section>
   <p id="full" role="status" hidden>"Wider than a Reindeer"</p>
   <section id="scores" role="dialog" aria-labelledby="scores-title" hidden>
-    <h2 id="scores-title">Top 10</h2><ol class="top"></ol><p class="where" role="status"></p>
+    <h2 id="scores-title">Top 10</h2><div id="tabs" hidden><button id="tab-day" aria-pressed="true">Today</button><button id="tab-ever" aria-pressed="false">All time</button></div><ol class="top"></ol><p class="where" role="status"></p>
     <button id="close">Close</button>
   </section>
   <section id="win" hidden>
@@ -1042,7 +1045,8 @@ const SCORES_URL = 'https://elf-scores-rnc3aksslrr2q.azurewebsites.net';   // ad
 const TOP_KEY = 'candy-cane-elf-top3', TOP_SIZE = 10;
 let resets = '';                                        // when the shared board next starts afresh, such as "12 PM ET"
 let size = SCORES_URL ? 3 : TOP_SIZE;                   // how many places there are; the scores API says, and an older one only keeps 3
-let top3 = [], fresh = null, shared = false;            // fresh = the entry just added, highlighted; shared = the list came from the server
+let top3 = [], allTime = null, tab = 'day';             // today's list and, from the shared server only, the all-time one; tab = which the trophy panel shows
+let fresh = null, ever = false, shared = false;         // fresh = the entry just added, highlighted; ever = it made the all-time list too; shared = the lists came from the server
 let loading = null, paused = false;
 const ask = (path, options = {}) => {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
@@ -1050,35 +1054,44 @@ const ask = (path, options = {}) => {
 };
 const tidy = list => list.filter(e => e && /^[A-Z]{3}$/.test(e.name) && Number.isFinite(e.score) && e.score > 0).sort((a, b) => b.score - a.score).slice(0, size);
 function loadLocal() {
-  shared = false; size = TOP_SIZE;
+  shared = false; size = TOP_SIZE; allTime = null;
   try { const saved = JSON.parse(localStorage.getItem(TOP_KEY)); if (Array.isArray(saved)) top3 = tidy(saved); } catch {}   // storage blocked: the list lasts until the page closes
+}
+function takeLists(all) {
+  size = all.size || 3; resets = all.resets || ''; top3 = tidy(all.top); allTime = Array.isArray(all.all) ? tidy(all.all) : null; shared = true;
 }
 function loadTop() {
   if (!SCORES_URL) { loadLocal(); return Promise.resolve(); }
   return loading ??= ask('/api/scores')
-    .then(all => { size = all.size || 3; resets = all.resets || ''; top3 = tidy(all.top); shared = true; }, () => { if (!shared) loadLocal(); shared = false; })
+    .then(takeLists, () => { if (!shared) loadLocal(); shared = false; })
     .finally(() => { loading = null; });
 }
 const isRecord = points => points > 0 && (top3.length < size || points > top3[size - 1].score);
 async function addRecord(name, points) {
   if (SCORES_URL) {
     const all = await ask('/api/scores', {method: 'POST', body: JSON.stringify({name, score: points})});
-    size = all.size || 3; resets = all.resets || ''; fresh = all.id; top3 = tidy(all.top); shared = true; return;
+    takeLists(all); fresh = all.id; ever = !!all.ever; return;
   }
-  loadLocal(); fresh = 'new';                           // another tab may have saved a score meanwhile
+  loadLocal(); fresh = 'new'; ever = false;                           // another tab may have saved a score meanwhile
   top3 = tidy([...top3.map(({name, score}) => ({name, score})), {id: 'new', name, score: points}]);
   try { localStorage.setItem(TOP_KEY, JSON.stringify(top3.map(({name, score}) => ({name, score})))); } catch {}
 }
-function showTop() {
-  for (const list of document.querySelectorAll('.top')) list.replaceChildren(...Array.from({length: size}, (_, i) => {
-    const e = top3[i], li = document.createElement('li'), name = document.createElement('b'), place = document.createElement('span');
-    place.textContent = `${i + 1}.`;
-    name.textContent = e ? e.name : '---'; li.append(place, name, e ? String(e.score) : '0'); if (e && fresh && e.id === fresh) li.className = 'new';
+function fill(panel, list, title, note) {
+  panel.querySelector('.top').replaceChildren(...Array.from({length: size}, (_, i) => {
+    const e = list[i], li = document.createElement('li'), name = document.createElement('b'), place = document.createElement('span');
+    place.textContent = `${i + 1}.`; name.textContent = e ? e.name : '---'; li.append(place, name, e ? String(e.score) : '0'); if (e && fresh && e.id === fresh) li.className = 'new';
     return li;
   }));
-  for (const h of [el('board-title'), el('scores-title')]) h.textContent = `Top ${size}`;
-  for (const note of document.querySelectorAll('.where')) note.textContent = shared ? 'All players' + (resets ? `. Resets at ${resets}` : '') : SCORES_URL ? "Can't reach the shared scores right now" : 'Saved on this device';
+  panel.querySelector('h2, h3').textContent = title; panel.querySelector('.where').textContent = note;
 }
+function showTop() {                                    // the end of a game always shows today's board; the trophy opens on it and offers all-time as a second tab
+  const old = tab === 'ever' && !!allTime, daily = allTime ? `Today's top ${size}` : `Top ${size}`;
+  const note = shared ? 'All players' + (resets ? `. Resets at ${resets}` : '') : SCORES_URL ? "Can't reach the shared scores right now" : 'Saved on this device';
+  fill(el('board'), top3, daily, note);
+  fill(el('scores'), old ? allTime : top3, `Top ${size}`, old ? 'All players. Never resets' : note);
+  el('tabs').hidden = !allTime; el('tab-day').setAttribute('aria-pressed', !old); el('tab-ever').setAttribute('aria-pressed', old);
+}
+for (const id of ['day', 'ever']) el('tab-' + id).addEventListener('click', () => { tab = id; showTop(); });
 function askInitials(on) { el('record').hidden = !on; el('board').hidden = el('again').hidden = on; const mine = on ? null : el('board').querySelector('.new'); el('board').scrollTop = mine ? mine.offsetTop - 60 : 0; }   // keeps a new entry in sight
 el('initials').addEventListener('keydown', e => { if (e.repeat && e.key.length === 1) e.preventDefault(); });   // a walk key still held down is not a letter
 el('initials').addEventListener('input', e => { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); if (v !== e.target.value) e.target.value = v; el('save').disabled = v.length < 3; });
@@ -1089,12 +1102,13 @@ el('record').addEventListener('submit', async e => {
   let ok = true; try { await addRecord(name, score); } catch { ok = false; }
   el('save').textContent = 'Save'; if (g !== game) return;
   if (!ok) { el('save').disabled = false; el('oops').hidden = false; return; }
+  if (ever) el('tally').textContent = "You're in the all-time top 10 too!";
   el('initials').blur(); showTop(); askInitials(false); play('powerup'); el('again').focus({preventScroll: true});
 });
 /* The trophy button opens the board at any time and pauses the climb */
 function openBoard(on) {
   paused = on; letGo(); jumpAsked = 0; el('scores').hidden = !on; el('trophy').setAttribute('aria-expanded', on);
-  if (on) { if (!SCORES_URL) loadLocal(); showTop(); if (SCORES_URL) { if (!shared) document.querySelector('#scores .where').textContent = 'Loading'; loadTop().then(showTop); } el('close').focus({preventScroll: true}); }
+  if (on) { tab = 'day'; if (!SCORES_URL) loadLocal(); showTop(); if (SCORES_URL) { if (!shared) document.querySelector('#scores .where').textContent = 'Loading'; loadTop().then(showTop); } el('close').focus({preventScroll: true}); }
   else document.activeElement?.blur();
 }
 el('trophy').addEventListener('click', () => { if (!el('tutorial').hidden) openTutorial(false); openBoard(el('scores').hidden); });
@@ -1108,7 +1122,7 @@ function showResult(splat, delay) {
     el('result').textContent = splat ? 'Splat!' : 'You reached the star!';
     el('final').textContent = `Score ${score}`;
     el('tally').textContent = doomed ? 'Time ran out before he reached the star.' : splat ? 'You fell more than a whole screen.' : `${medal ? `${medal.name} race medal +${medal.points * boost()}. ` : ''}Time bonus +${timeLeft * POINTS_PER_SECOND * boost()}.`;
-    fresh = null; showTop(); el('oops').hidden = true;
+    fresh = null; ever = false; showTop(); el('oops').hidden = true;
     const record = isRecord(score); askInitials(record); el('initials').value = ''; el('save').disabled = true;
     el('win').className = splat || record ? 'high' : ''; el('win').hidden = false;   // up high, a phone keyboard can't cover the box
     el(record ? 'initials' : 'again').focus({preventScroll: true});
