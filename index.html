@@ -1040,6 +1040,7 @@ function end(splat) {
 /* ---------- Leaderboard: shared by every player once SCORES_URL is set, otherwise kept in this browser ---------- */
 const SCORES_URL = 'https://elf-scores-rnc3aksslrr2q.azurewebsites.net';   // address of the scores API in the api folder, printed by deploy.sh. It is public: never put a storage key here
 const TOP_KEY = 'candy-cane-elf-top3', TOP_SIZE = 10;
+let resets = '';                                        // when the shared board next starts afresh, such as "12 PM ET"
 let size = SCORES_URL ? 3 : TOP_SIZE;                   // how many places there are; the scores API says, and an older one only keeps 3
 let top3 = [], fresh = null, shared = false;            // fresh = the entry just added, highlighted; shared = the list came from the server
 let loading = null, paused = false;
@@ -1055,14 +1056,14 @@ function loadLocal() {
 function loadTop() {
   if (!SCORES_URL) { loadLocal(); return Promise.resolve(); }
   return loading ??= ask('/api/scores')
-    .then(all => { size = all.size || 3; top3 = tidy(all.top); shared = true; }, () => { if (!shared) loadLocal(); shared = false; })
+    .then(all => { size = all.size || 3; resets = all.resets || ''; top3 = tidy(all.top); shared = true; }, () => { if (!shared) loadLocal(); shared = false; })
     .finally(() => { loading = null; });
 }
 const isRecord = points => points > 0 && (top3.length < size || points > top3[size - 1].score);
 async function addRecord(name, points) {
   if (SCORES_URL) {
     const all = await ask('/api/scores', {method: 'POST', body: JSON.stringify({name, score: points})});
-    size = all.size || 3; fresh = all.id; top3 = tidy(all.top); shared = true; return;
+    size = all.size || 3; resets = all.resets || ''; fresh = all.id; top3 = tidy(all.top); shared = true; return;
   }
   loadLocal(); fresh = 'new';                           // another tab may have saved a score meanwhile
   top3 = tidy([...top3.map(({name, score}) => ({name, score})), {id: 'new', name, score: points}]);
@@ -1076,7 +1077,7 @@ function showTop() {
     return li;
   }));
   for (const h of [el('board-title'), el('scores-title')]) h.textContent = `Top ${size}`;
-  for (const note of document.querySelectorAll('.where')) note.textContent = shared ? 'All players' : SCORES_URL ? "Can't reach the shared scores right now" : 'Saved on this device';
+  for (const note of document.querySelectorAll('.where')) note.textContent = shared ? 'All players' + (resets ? `. Resets at ${resets}` : '') : SCORES_URL ? "Can't reach the shared scores right now" : 'Saved on this device';
 }
 function askInitials(on) { el('record').hidden = !on; el('board').hidden = el('again').hidden = on; const mine = on ? null : el('board').querySelector('.new'); el('board').scrollTop = mine ? mine.offsetTop - 60 : 0; }   // keeps a new entry in sight
 el('initials').addEventListener('keydown', e => { if (e.repeat && e.key.length === 1) e.preventDefault(); });   // a walk key still held down is not a letter
