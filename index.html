@@ -346,6 +346,7 @@ const SOUNDS = {
     for (let i = 0; i < 9; i++) { const hz = [1047, 1319, 1568][i % 3] * (i > 5 ? 2 : 1); tone(ac, out, t + i * .06, .14, hz, hz, .24, 'triangle'); }
     tone(ac, out, t + .56, .4, 2093, 2093, .24, 'triangle');
   },
+  liftoff(ac, out, t) { rush(ac, out, t, 1.6, 180, 900, 1.5, 'lowpass', 1); rush(ac, out, t, 1.3, 500, 2400, .35, 'bandpass', .8); tone(ac, out, t, 1.4, 55, 140, .3, 'sawtooth'); },
   tick(ac, out, t) { tone(ac, out, t, .05, 1500, 1100, .22); rush(ac, out, t, .02, 5000, 3000, .3, 'highpass'); }
 };
 function play(name) {
@@ -589,6 +590,20 @@ const PINBALL = (() => {
   for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) { const k = on(x, y) || (on(x-1, y) || on(x+1, y) || on(x, y-1) || on(x, y+1) ? '#1b1430' : ''); if (k) { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1); } }
   return c;
 })();
+/* ---------- The rocket: in one game out of ten it lifts off when he reaches screen 5. Jump on for a ride to the star ---------- */
+const ROCKET_ODDS = 1 / 10, ROCKET_SCREEN = 5;
+const ROCKET = (() => {
+  const w = 25, h = 50, c = layer(w + 2, h + 2), g = c.getContext('2d'), grid = {}, mid = 12;
+  const put = (x, y, color) => { grid[[x, y]] = color; };
+  for (let y = 0; y < h - 4; y++) { const half = y < 14 ? Math.round(Math.sqrt(y / 14) * 7) : 7; for (let x = -half; x <= half; x++) put(mid + x, y, x < -half + 2 ? '#4a4d5c' : x > half - 2 ? '#0b0a12' : '#1c1b26'); }
+  for (let i = 0; i < 14; i++) for (let k = 0; k < Math.min(5, 1 + (i >> 1)); k++) { put(mid - 8 - k, 32 + i, '#3a3c49'); put(mid + 8 + k, 32 + i, '#2a2b36'); }
+  for (let x = -5; x <= 5; x++) for (let y = 46; y < 49; y++) put(mid + x, y, '#7d8294');
+  for (let i = -5; i <= 5; i++) for (const d of [0, 1]) { put(mid + i + d - (d && i > 4 ? 1 : 0), 36 + i, '#ffffff'); put(mid - i + d - (d && i < -4 ? 1 : 0), 36 + i, '#ffffff'); }   // a plain white X
+  for (let y = 13; y < 18; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y - 15) < 4) put(mid + x, y, '#a6ecff');
+  const on = (x, y) => grid[[x, y]];
+  for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) { const k = on(x, y) || (on(x-1, y) || on(x+1, y) || on(x, y-1) || on(x, y+1) ? '#c3c9d6' : ''); if (k) { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1); } }
+  return c;
+})();
 const TOYS_PER_SCREEN = 3;
 // The climb is cut into equal slices and each slice hides one toy on a random platform, so they never bunch up
 function placeToys(seed, screens, goalY, list) {
@@ -726,7 +741,7 @@ function makeLevel(seed, W, H) {
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
   toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)},
     {i: 2004, kind: SHIP, float: after(4.55, 7.3), rise: true});   // enters below the view, on screens 5 to 8
-  return {seed, screens, H, W, top, goal, list, ledge, toys, rex, pinball: hall ? {p: hall, x: hall.x + hall.w - 12, y: hall.y} : null, storm: stormy, bike: spot ? {p: spot, x: Math.round(spot.x + spot.w / 2), y: spot.y} : null};
+  return {seed, screens, H, W, top, goal, list, ledge, toys, rocket: random(seed ^ 0x6b8e21d5)() < ROCKET_ODDS, rex, pinball: hall ? {p: hall, x: hall.x + hall.w - 12, y: hall.y} : null, storm: stormy, bike: spot ? {p: spot, x: Math.round(spot.x + spot.w / 2), y: spot.y} : null};
 }
 
 /* ---------- Scene ---------- */
@@ -906,6 +921,8 @@ let medal = null;                                       // the one won at the st
 const LIMIT = 120, POINTS_PER_SECOND = 10;                // countdown in seconds, and what each second left is worth at the star
 let doomed = false;                                     // time ran out: he drops through everything to the snow
 let bonus = 0, timeLeft = 0, count = null, game = 0, shownTime = '';
+let rocket = null, launched = false, rode = false;      // rocket = {x, y of its base, riding, speed} while it is flying
+const riding = () => !!(rocket && rocket.riding);
 let arcade = null, waitAt = 0;                          // arcade = a turn on the pinball machine under way
 let burned = {treats: 0, slow: 0}, work = null, bikeUsed = false, still = 0;   // work = the workout under way
 let score = 0, treats = 0, slowed = 0, pops = [];
@@ -921,7 +938,7 @@ function advise(on) {                                   // the storm banner: onc
 function newGame(seed = Math.floor(Math.random() * 2 ** 31), sameSong = false) {
   level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
-  cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; arcade = null; waitAt = 0; bikeUsed = false; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
+  cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; arcade = null; rocket = null; launched = rode = false; waitAt = 0; bikeUsed = false; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
   drift = {}; gift = null; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
   taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
   el('win').hidden = el('full').hidden = true;
@@ -1007,13 +1024,13 @@ function drawRex(t, top) {
   ctx.drawImage(im, x.x - 16, x.y - top - im.height + 2);
 }
 function doom() {
-  doomed = true; work = null; arcade = null; letGo(); el('full').hidden = true;
+  doomed = true; work = null; arcade = null; if (rocket) rocket.riding = false; letGo(); el('full').hidden = true;
   elf.on = null; elf.floor = false; elf.from = elf.y; elf.vx = 0; elf.vy = -150;   // one last startled hop
 }
 // At the star: hold for a moment, then pour the remaining seconds into the score
 function runBonus(dt) {
   if ((count.wait -= dt) > 0) return;
-  count.due += dt * 45;
+  count.due += dt * (rode ? 90 : 45);
   const n = Math.min(count.left, Math.floor(count.due)); count.due -= n;
   if (n) { count.left -= n; bonus += n * POINTS_PER_SECOND * boost(); showToys(); }
   if (!count.left) {
@@ -1031,7 +1048,7 @@ function end(splat) {
   won = true; dead = splat; play(splat ? 'splatter' : 'applause'); musicLevel(.4); letGo(); el('full').hidden = true; elf.vx = splat ? 0 : elf.vx;
   if (splat) for (let i = 0; i < 46; i++) puffs.push({x: elf.x + (Math.random() - .5) * 20, y: elf.y - 4, vx: (Math.random() - .5) * 150, vy: -20 - Math.random() * 90, l: .6 + Math.random() * .7, c: ['#23a045','#e0213b','#ffffff','#ffd21f'][i % 4]});
   else for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; puffs.push({x: elf.x, y: elf.y - 44, vx: Math.cos(a) * (30 + i % 4 * 18), vy: Math.sin(a) * (30 + i % 3 * 18), l: 1 + i % 5 * .15, c: ['#ffd23e','#ffffff','#ff4d5e'][i % 3]}); }
-  if (splat) showResult(true, 1100); else { medal = medalNow() || null; timeLeft = Math.max(0, Math.ceil(LIMIT - clock)); } if (!splat) count = {left: Math.max(0, Math.ceil(LIMIT - clock)), wait: .8, due: 0};
+  if (splat) showResult(true, 1100); else { medal = medalNow() || null; timeLeft = Math.max(0, Math.ceil(LIMIT - clock)) * (rode ? 2 : 1); } if (!splat) count = {left: timeLeft, wait: .8, due: 0};
 }
 /* ---------- Leaderboard: shared by every player once SCORES_URL is set, otherwise kept in this browser ---------- */
 const SCORES_URL = 'https://elf-scores-rnc3aksslrr2q.azurewebsites.net';   // address of the scores API in the api folder, printed by deploy.sh. It is public: never put a storage key here
@@ -1102,7 +1119,7 @@ function showResult(splat, delay) {
     if (!won || g !== game) return;
     el('result').textContent = splat ? 'Splat!' : 'You reached the star!';
     el('final').textContent = `Score ${score}`;
-    el('tally').textContent = doomed ? 'Time ran out before he reached the star.' : splat ? 'You fell more than a whole screen.' : `${medal ? `${medal.name} race medal +${medal.points * boost()}. ` : ''}Time bonus +${timeLeft * POINTS_PER_SECOND * boost()}.`;
+    el('tally').textContent = doomed ? 'Time ran out before he reached the star.' : splat ? 'You fell more than a whole screen.' : `${medal ? `${medal.name} race medal +${medal.points * boost()}. ` : ''}${rode ? 'Rocket ride, time x2! ' : ''}Time bonus +${timeLeft * POINTS_PER_SECOND * boost()}.`;
     fresh = null; showTop(); el('oops').hidden = true;
     const record = isRecord(score); askInitials(record); el('initials').value = ''; el('save').disabled = true;
     el('win').className = splat || record ? 'high' : ''; el('win').hidden = false;   // up high, a phone keyboard can't cover the box
@@ -1189,6 +1206,31 @@ function drawPlayer(t, top) {
 function bar(x, y, part) {                              // progress over his head
   ctx.fillStyle = '#1b1430'; ctx.fillRect(x - 13, y - 58, 26, 5); ctx.fillStyle = '#4a4668'; ctx.fillRect(x - 12, y - 57, 24, 3); ctx.fillStyle = '#5fe07f'; ctx.fillRect(x - 12, y - 57, Math.round(24 * part), 3);
 }
+function updateRocket(dt) {
+  if (!launched && level.rocket && !won && !doomed && !work && !arcade && screenNow() >= ROCKET_SCREEN - 1) {
+    launched = true; const aside = (32 + Math.random() * 24) * (Math.random() < .5 ? -1 : 1);
+    let x = elf.x + aside; if (x < 20 || x > W - 20) x = elf.x - aside;
+    rocket = {x: Math.max(20, Math.min(W - 20, x)), y: cam + H + 54, riding: false, speed: 48}; play('liftoff');
+  }
+  if (!rocket) return;
+  const k = rocket, star = level.goal.x + level.goal.w / 2;
+  if (!k.riding && !won && !doomed && !rode && !elf.floor && Math.abs(elf.x - k.x) < 15 && elf.y > k.y - 48 && elf.y - 28 < k.y - 6) { k.riding = true; elf.vy = elf.vx = 0; elf.on = null; play('liftoff'); }
+  k.speed = Math.min(k.riding || rode ? 300 : 48, k.speed + (k.riding || rode ? 260 : 0) * dt); k.y -= k.speed * dt;
+  if (Math.random() < dt * 40) puffs.push({x: k.x + (Math.random() - .5) * 8, y: k.y + 8, vx: (Math.random() - .5) * 30, vy: 40, l: .5, c: ['#ffd23e', '#ff8a2a', '#cfd6e6'][Math.floor(Math.random() * 3)]});
+  if (k.riding) {
+    k.x += Math.sign(star - k.x) * Math.min(Math.abs(star - k.x), 60 * dt);
+    elf.x = k.x; elf.y = elf.from = k.y - 22; elf.vx = elf.vy = 0; elf.flip = 0;
+    if (elf.y <= level.goal.y - STAR_LOW + 24) {        // he snatches the star as the rocket goes by
+      k.riding = false; rode = true; elf.x = star; elf.y = elf.from = level.goal.y - STAR_LOW + 24; end(false);
+    }
+  } else if (k.y < cam - 12) rocket = null;
+}
+function drawRocket(t, top) {
+  if (!rocket) return;
+  const x = Math.round(rocket.x), y = Math.round(rocket.y) - top, long = 9 + Math.floor(t / 60) % 3 * 4 + (rocket.speed > 60 ? 10 : 0);
+  for (const [wide, part, color] of [[9, 1, '#ff5a2a'], [5, .75, '#ffd23e'], [3, .4, '#ffffff']]) for (let i = 0; i < long * part; i++) { const half = Math.max(0, Math.round(wide / 2 * (1 - i / (long * part)))); ctx.fillStyle = color; ctx.fillRect(x - half, y + i, half * 2 + 1, 1); }
+  ctx.drawImage(ROCKET, x - 13, y - ROCKET.height + 1);
+}
 function line(x0, y0, x1, y1, color, size = 2) {        // a chunky pixel line, for arms
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); ctx.fillStyle = color;
   for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(mix(x0, x1, i / n)), Math.round(mix(y0, y1, i / n)), size, size);
@@ -1214,7 +1256,7 @@ function drawWorkout(t, top) {
   bar(x, y, work.time / WORKOUT);
 }
 function headedForSplat() {
-  if (elf.floor || won) return false;
+  if (elf.floor || won || riding()) return false;
   if (doomed) return true;
   if (elf.vy <= 0) return false;
   const landing = level.list.reduce((y, p) => p.y >= elf.y && over(p) ? Math.min(y, p.y) : y, 0);
@@ -1224,8 +1266,8 @@ const TURN = Math.PI / 4, TURN_EVERY = .5;              // an eighth of a turn, 
 const turns = () => elf.tumble > 0 ? 1 + Math.floor(elf.tumble / TURN_EVERY) : 0;
 function update(dt, t) {
   updateHerd(dt); updateFlight(dt); updateDrift(dt);
-  updateWorkout(dt); updateArcade(dt);
-  const want = won || doomed || work || arcade ? 0 : (keys.right - keys.left) * walkSpeed();
+  updateWorkout(dt); updateArcade(dt); updateRocket(dt);
+  const want = won || doomed || work || arcade || riding() ? 0 : (keys.right - keys.left) * walkSpeed();
   if (want || jumpAsked > t) moving = true;
   if (moving && !won) clock += dt;
   if (clock >= LIMIT && !won && !doomed) doom();
@@ -1238,11 +1280,11 @@ function update(dt, t) {
   if (want) elf.flip = want < 0 ? 1 : 0;
   elf.x = Math.max(10 + fatness() / 2, Math.min(W - 10 - fatness() / 2, elf.x + elf.vx * dt));
   elf.step += Math.abs(elf.vx) * dt;
-  if (!won && !doomed && !work && !arcade && jumpAsked > t && elf.floor) { elf.vy = -JUMP * jumpPower(); elf.floor = false; elf.on = null; elf.from = elf.y; jumpAsked = 0; puff(4); play('jump'); }
+  if (!won && !doomed && !work && !arcade && !riding() && jumpAsked > t && elf.floor) { elf.vy = -JUMP * jumpPower(); elf.floor = false; elf.on = null; elf.from = elf.y; jumpAsked = 0; puff(4); play('jump'); }
   if (elf.floor && elf.on && !over(elf.on)) { elf.floor = false; elf.on = null; elf.from = elf.y; elf.vy = 0; }   // walked off an edge
   elf.air = elf.floor ? 0 : elf.air + dt;
   elf.tumble = headedForSplat() ? elf.tumble + dt : 0;
-  if (!elf.floor) {
+  if (!elf.floor && !riding()) {
     const was = elf.y;
     const pull = doomed ? 1 : gravity(), vy = elf.vy, fastest = doomed ? 600 : MAXFALL * pull;
     elf.vy = Math.min(fastest, vy + GRAVITY * pull * dt); elf.y += (vy + elf.vy) / 2 * dt;   // averaged, so jumps match at any frame rate
@@ -1255,8 +1297,8 @@ function update(dt, t) {
       if (!won && (doomed || elf.y - elf.from > level.H)) end(true);          // fell more than a screen below where he left
     }
   }
-  if (!work) updateRex(dt);
-  if (!won && !doomed && !work && !arcade) {
+  if (!work && !riding()) updateRex(dt);
+  if (!won && !doomed && !work && !arcade && !riding()) {
     collect();
     // the game is won by touching the star itself, which hangs a small jump above the last platform
     const g = level.goal;
@@ -1264,7 +1306,7 @@ function update(dt, t) {
   }
   pops = pops.filter(p => (p.l -= dt) > 0); pops.forEach(p => p.y -= 16 * dt);
   const before = cam;
-  cam += (camGoal() - cam) * Math.min(1, dt * (doomed ? 14 : 6));
+  cam += (camGoal() - cam) * Math.min(1, dt * (doomed || riding() ? 14 : 6));
   puffs = puffs.filter(p => (p.l -= dt) > 0);
   puffs.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 90 * dt; });
   flakes.forEach(f => {
@@ -1319,6 +1361,7 @@ function draw(t) {
   ctx.fillStyle = '#a9bfe6'; ctx.fillRect(Math.round(elf.x) - 7 + up, below - top - (below ? 0 : 1), 14 - up * 2, 2);
   const walking = elf.floor && Math.abs(elf.vx) > 8;
   const pose = !elf.floor ? KICK[Math.floor(elf.air / .08) % 4] : elf.skid ? 'stride' : walking ? (Math.floor(elf.step / 8) % 2 ? 'pass' : 'stride') : 'stand';
+  drawRocket(t, top);
   if (work) drawWorkout(t, top);
   else if (arcade) drawPlayer(t, top);
   else if (dead) ctx.drawImage(flat, Math.round(elf.x) - 16, Math.round(elf.y) - top - flat.height + 2);
