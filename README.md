@@ -17,7 +17,6 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - An alien spaceship zigzags upwards once a game between screens 5 and 8. Catch it for 1,000 points, or 2,000 in a storm.
 - In one game out of three, a T-rex in a Christmas hat waits on a platform between screens 2 and 4. Visit him for a gold present worth 400.
 - A pinball machine stands on one platform. Stand still at it to play for 6 seconds: 275 points, but a little more belly.
-- In one game out of ten, a black rocket lifts off when he reaches screen 5. Jump on and it flies him to the star, with double the time left.
 - An 80s axe guitar worth 500 sits on one of the icy platforms, always next to a hot dog.
 - Pie, cocoa, cookies, the hot dog and the parachuting pretzel (which drifts toward him like a magnet) make the elf fatter, weaken his jump and slow him down. Eat too many and he can't reach the star.
 - The platforms on the last 2 screens are icy, so he skids.
