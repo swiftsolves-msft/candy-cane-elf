@@ -42,8 +42,20 @@ button[aria-pressed=false] .off{display:block}
 #timer.blue{background:#1f6fe5}
 #advisory{position:absolute;z-index:1;top:12px;left:16px;right:16px;width:fit-content;margin:0 auto;padding:10px 18px;border:4px solid #d8102c;border-radius:8px;background:#fff;color:#d8102c;font-size:24px;line-height:1.15;font-weight:700;text-align:center}
 #advisory[hidden]{display:none}
-main #storm{position:absolute;top:108px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);height:auto;min-height:56px;padding:8px 16px;background:#1b1430;color:#fff;font-size:17px;line-height:1.2;text-align:left;box-shadow:0 0 0 3px #fff;touch-action:manipulation}
-main #storm[hidden]{display:none}
+#before{position:absolute;top:108px;left:16px;right:16px;display:flex;flex-direction:column;align-items:center;gap:14px;pointer-events:none}
+#before[hidden]{display:none}
+#before button{pointer-events:auto}
+main #storm{display:flex;align-items:center;gap:12px;width:max-content;max-width:100%;height:auto;min-height:56px;padding:8px 16px;background:#1b1430;color:#fff;font-size:17px;line-height:1.2;text-align:left;box-shadow:0 0 0 3px #fff;touch-action:manipulation}
+main #learn{width:auto;height:52px;padding:0 26px;background:#ffd23e;color:#3d2600;touch-action:manipulation}
+#tutorial{position:absolute;z-index:3;left:50%;top:16px;transform:translateX(-50%);width:min(340px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-y:auto;padding:14px 18px 16px;border-radius:12px;background:#7d0f20;box-shadow:0 0 0 4px #fff;text-align:center}
+#tutorial[hidden]{display:none}
+#tutorial h2{margin:0 44px 8px;font-size:26px;line-height:1.2}
+#tutorial h3{margin:12px 0 0;font-size:19px;line-height:1.2;color:#ffd23e}
+#tutorial ul{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 0;margin:8px 0 0;padding:0;list-style:none}
+#good li{width:33.33%;font-size:20px;font-weight:700;line-height:1.2}
+#bad li{width:20%}
+#tutorial canvas{position:static;display:block;width:auto;height:40px;margin:0 auto 2px}
+main #shut{position:absolute;top:8px;right:8px;width:44px;height:44px;background:#fff;color:#a3152a;box-shadow:none;touch-action:manipulation}
 #storm small{font-size:14px;font-weight:500;color:#c9d3ee}
 #storm i{flex:none;width:52px;height:28px;border-radius:14px;background:#5b5676;position:relative}
 #storm i::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:10px;background:#fff;transition:left .15s}
@@ -92,7 +104,20 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
 <main id="stage">
   <canvas id="game" role="img" aria-label="Pixel-art Christmas elf climbing snow-topped platforms from a village into the night sky"></canvas>
   <p id="advisory" role="alert" hidden>Winter weather advisory</p>
-  <button id="storm" role="switch" aria-checked="false"><i></i><span>Winter weather advisory mode<br><small>Double points, double trouble</small></span></button>
+  <div id="before">
+    <button id="storm" role="switch" aria-checked="false"><i></i><span>Winter weather advisory mode<br><small>Double points, double trouble</small></span></button>
+    <button id="learn" aria-haspopup="dialog">Tutorial</button>
+  </div>
+  <section id="tutorial" role="dialog" aria-labelledby="tutorial-title" hidden>
+    <button id="shut" aria-label="Close tutorial"><svg width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>
+    <h2 id="tutorial-title">Tutorial</h2>
+    <h3>Collect</h3>
+    <ul id="good"></ul>
+    <h3>Avoid the food</h3>
+    <ul id="bad"></ul>
+    <h3>Timer counts down</h3>
+    <h3>Winter advisory: x2 everything</h3>
+  </section>
   <p id="full" role="status" hidden>"Wider than a Reindeer"</p>
   <section id="scores" role="dialog" aria-labelledby="scores-title" hidden>
     <h2 id="scores-title">Top 10</h2><ol class="top"></ol><p class="where" role="status"></p>
@@ -986,9 +1011,9 @@ function openBoard(on) {
   if (on) { if (!SCORES_URL) loadLocal(); showTop(); if (SCORES_URL) { if (!shared) document.querySelector('#scores .where').textContent = 'Loading'; loadTop().then(showTop); } el('close').focus({preventScroll: true}); }
   else document.activeElement?.blur();
 }
-el('trophy').addEventListener('click', () => openBoard(el('scores').hidden));
+el('trophy').addEventListener('click', () => { if (!el('tutorial').hidden) openTutorial(false); openBoard(el('scores').hidden); });
 el('close').addEventListener('click', () => openBoard(false));
-addEventListener('keydown', e => { if (e.key === 'Escape' && paused) openBoard(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && paused) { openBoard(false); openTutorial(false); } });
 function showResult(splat, delay) {
   const g = game, ready = loadTop();
   setTimeout(async () => {
@@ -1216,12 +1241,25 @@ el('storm').addEventListener('click', () => {
   let seed; do seed = Math.floor(Math.random() * 2 ** 31); while (!stormMode && isStorm(seed));
   newGame(seed, true); el('storm').blur();
 });
+// Tutorial: pictures and points, offered beside the storm switch
+function picture(kind, points) {
+  const li = document.createElement('li'), img = TOYS[kind].img, c = layer(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0);
+  c.setAttribute('role', 'img'); c.setAttribute('aria-label', TOYS[kind].name); c.style.height = img.height * 2 + 'px'; li.append(c); if (points) li.append(String(TOYS[kind].points)); return li;
+}
+el('good').append(...[1, 0, CONSOLE, GIFT, GUITAR, SHIP].map(k => picture(k, true)));
+el('bad').append(...[3, 2, COOKIE, PRETZEL, HOTDOG].map(k => picture(k)));
+function openTutorial(on) {
+  if (on && !el('scores').hidden) openBoard(false);
+  paused = on; letGo(); jumpAsked = 0; el('tutorial').hidden = !on; if (on) el('shut').focus({preventScroll: true}); else document.activeElement?.blur();
+}
+el('learn').addEventListener('click', () => openTutorial(true));
+el('shut').addEventListener('click', () => openTutorial(false));
 let shownPick = '';
 function showPick() {
   const now = moving || won ? 'gone' : String(level.storm); if (now === shownPick) return;
-  shownPick = now; el('storm').hidden = now === 'gone'; el('storm').setAttribute('aria-checked', level.storm);
+  shownPick = now; el('before').hidden = now === 'gone'; el('storm').setAttribute('aria-checked', level.storm);
 }
-['again', 'new'].forEach(id => el(id).addEventListener('click', () => { if (paused) openBoard(false); newGame(); el(id).blur(); }));
+['again', 'new'].forEach(id => el(id).addEventListener('click', () => { if (paused) { openBoard(false); openTutorial(false); } newGame(); el(id).blur(); }));
 
 /* ---------- Loop ---------- */
 let last = 0;
