@@ -22,7 +22,7 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - Pie, cocoa, cookies, the hot dog and the parachuting pretzel (which drifts toward him like a magnet) make the elf fatter, weaken his jump and slow him down. Eat too many and he can't reach the star.
 - The platforms on the last 2 screens are icy, so he skids.
 - One game in 20 is a foggy storm night: double points, but double belly, float and food penalties, and every platform is slick. Or switch on Winter weather advisory mode before your first move to play one any time. Those scores count too.
-- An exercise bike waits on a platform between screens 3 and 5. Stand still on it to work out for 6 seconds and lose all the fat. The timer keeps running.
+- An exercise bike waits on a platform between screens 3 and 5, and another between screens 7 and 8. Stand still on it to work out for 6 seconds and lose all the fat. The timer keeps running.
 - Fall more than a whole screen, or run out of time, and he goes splat.
 - Each second left when he touches the star adds 10 points.
 - Race medals go by pace: gold (6 seconds a screen or faster) adds 500, silver (7) adds 250, bronze (8) adds 100. The timer's color shows the medal still within reach.

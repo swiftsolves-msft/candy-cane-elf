@@ -722,6 +722,10 @@ function makeLevel(seed, W, H) {
   const gyms = spare.length ? spare : big.length ? big : low, spot = gyms[Math.floor(gym() * gyms.length)];
   if (spot) for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === spot.y && toys[i].x >= spot.x && toys[i].x <= spot.x + spot.w) toys.splice(i, 1);
   // the T-rex: a roomy platform between screens 2 and 4, never the bike's
+  // and a second one between screens 7 and 8, on a platform with nothing else on it
+  const gym2 = random(seed ^ 0x4b17ac3f), upper = list.filter(p => !p.goal && !p.ledge && p.y < -6 * H - 10 && p.y > -8 * H && p.y > goalY + 30 && !toys.some(q => q.i >= 1000 && q.y === p.y && q.x >= p.x && q.x <= p.x + p.w));
+  const upperBig = upper.filter(p => p.w >= 30), upperFree = upperBig.filter(p => !busy(p)), gyms2 = upperFree.length ? upperFree : upperBig.length ? upperBig : upper, spot2 = gyms2[Math.floor(gym2() * gyms2.length)];
+  if (spot2) for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === spot2.y && toys[i].x >= spot2.x && toys[i].x <= spot2.x + spot2.w) toys.splice(i, 1);
   const den = random(seed ^ 0x5e2a91c7), dens = list.filter(p => !p.goal && !p.ledge && p !== spot && p.y < -H - 10 && p.y > -4 * H && p.w >= 30), quiet = dens.filter(p => !busy(p));
   let rex = null;
   if (den() < REX_ODDS && dens.length) {
@@ -731,7 +735,7 @@ function makeLevel(seed, W, H) {
     toys.push({i: 1004, kind: GOLD, x: rex.x, y: rex.y, given: true});
   }
   // the pinball machine: any roomy platform that nobody else is using
-  const arc = random(seed ^ 0x2d6f13b9), halls = list.filter(p => !p.goal && !p.ledge && p !== spot && !(rex && p === rex.p) && p.w >= 34 && p.y < -40 && p.y > goalY + 60), open = halls.filter(p => !busy(p));
+  const arc = random(seed ^ 0x2d6f13b9), halls = list.filter(p => !p.goal && !p.ledge && p !== spot && p !== spot2 && !(rex && p === rex.p) && p.w >= 34 && p.y < -40 && p.y > goalY + 60), open = halls.filter(p => !busy(p));
   const plain = halls.filter(p => !toys.some(q => q.i >= 1000 && q.y === p.y && q.x >= p.x && q.x <= p.x + p.w)), rooms = open.length ? open : plain, hall = rooms[Math.floor(arc() * rooms.length)];
   if (hall) {
     for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === hall.y && toys[i].x >= hall.x && toys[i].x <= hall.x + hall.w) toys.splice(i, 1);
@@ -741,7 +745,7 @@ function makeLevel(seed, W, H) {
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
   toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)},
     {i: 2004, kind: SHIP, float: after(4.55, 7.3), rise: true});   // enters below the view, on screens 5 to 8
-  return {seed, screens, H, W, top, goal, list, ledge, toys, rocket: random(seed ^ 0x6b8e21d5)() < ROCKET_ODDS, rex, pinball: hall ? {p: hall, x: hall.x + hall.w - 12, y: hall.y} : null, storm: stormy, bike: spot ? {p: spot, x: Math.round(spot.x + spot.w / 2), y: spot.y} : null};
+  return {seed, screens, H, W, top, goal, list, ledge, toys, rocket: random(seed ^ 0x6b8e21d5)() < ROCKET_ODDS, rex, pinball: hall ? {p: hall, x: hall.x + hall.w - 12, y: hall.y} : null, storm: stormy, bikes: [spot, spot2].flatMap((p, n) => p ? [{n, p, x: Math.round(p.x + p.w / 2), y: p.y}] : [])};
 }
 
 /* ---------- Scene ---------- */
@@ -924,7 +928,7 @@ let bonus = 0, timeLeft = 0, count = null, game = 0, shownTime = '';
 let rocket = null, launched = false, rode = false;      // rocket = {x, y of its base, riding, speed} while it is flying
 const riding = () => !!(rocket && rocket.riding);
 let arcade = null, waitAt = 0;                          // arcade = a turn on the pinball machine under way
-let burned = {treats: 0, slow: 0}, work = null, bikeUsed = false, still = 0;   // work = the workout under way
+let burned = {treats: 0, slow: 0}, work = null, bikesUsed = [], still = 0;   // work = the workout under way
 let score = 0, treats = 0, slowed = 0, pops = [];
 const over = p => elf.x > p.x - 4 && elf.x < p.x + p.w + 4;
 const camGoal = () => Math.max(level.top, Math.min(22 - H, elf.y - H * .58));
@@ -938,7 +942,7 @@ function advise(on) {                                   // the storm banner: onc
 function newGame(seed = Math.floor(Math.random() * 2 ** 31), sameSong = false) {
   level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
-  cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; arcade = null; rocket = null; launched = rode = false; waitAt = 0; bikeUsed = false; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
+  cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; arcade = null; rocket = null; launched = rode = false; waitAt = 0; bikesUsed = []; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
   drift = {}; gift = null; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
   taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
   el('win').hidden = el('full').hidden = true;
@@ -1158,19 +1162,19 @@ const fatness = () => Math.min(storm() ? 20 : 13, boost() * Math.ceil(treats < 9
 /* The workout: stand still on the bike with some belly to lose. Half of it pedalling, half lifting weights; the clock keeps running */
 const WORKOUT = 6;
 function updateWorkout(dt) {
-  const b = level.bike;
+  const b = work ? work.bike : level.bikes.find(b => elf.on === b.p && !bikesUsed.includes(b.n));
   if (!work) {
-    const on = b && !bikeUsed && !won && !doomed && treats > 0 && elf.floor && elf.on === b.p && Math.abs(elf.x - b.x) < 11 && !keys.left && !keys.right && Math.abs(elf.vx) < 15;
+    const on = b && !won && !doomed && treats > 0 && elf.floor && elf.on === b.p && Math.abs(elf.x - b.x) < 11 && !keys.left && !keys.right && Math.abs(elf.vx) < 15;
     still = on ? still + dt : 0;
     if (still < .3) return;
-    work = {time: 0, treats, slowed}; still = 0; jumpAsked = 0; elf.vx = 0; elf.flip = 0;
+    work = {time: 0, treats, slowed, bike: b}; still = 0; jumpAsked = 0; elf.vx = 0; elf.flip = 0;
   }
   work.time += dt; elf.x = b.x; elf.vx = 0;
   const left = Math.max(0, 1 - work.time / WORKOUT);
   treats = work.treats * left; slowed = work.slowed * left;
   if (Math.random() < dt * 7) puffs.push({x: elf.x - 2 + Math.random() * 8, y: elf.y - 36, vx: (Math.random() - .5) * 40, vy: -18, l: .5, c: '#8fd6ff'});   // sweat
   if (left > 0) return;
-  burned.treats += work.treats; burned.slow += work.slowed; work = null; bikeUsed = true; jumpAsked = 0; showToys(); play('bell');
+  burned.treats += work.treats; burned.slow += work.slowed; work = null; bikesUsed.push(b.n); jumpAsked = 0; showToys(); play('bell');
 }
 /* A turn at pinball: stand still at the machine for six seconds of play, then the prize and a snack's worth of belly */
 const PLAY_TIME = 6;
@@ -1235,14 +1239,14 @@ function line(x0, y0, x1, y1, color, size = 2) {        // a chunky pixel line, 
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); ctx.fillStyle = color;
   for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(mix(x0, x1, i / n)), Math.round(mix(y0, y1, i / n)), size, size);
 }
-function drawBike(top, spin) {
-  const b = level.bike, x = b.x - 13, y = b.y - top - BIKE.img.height + 1; ctx.drawImage(BIKE.img, x, y);
+function drawBike(b, top, spin) {
+  const x = b.x - 13, y = b.y - top - BIKE.img.height + 1; ctx.drawImage(BIKE.img, x, y);
   for (let k = 0; k < 2; k++) { const a = spin + k * Math.PI / 2; line(x + 18.5 - Math.cos(a) * 2.4, y + 13.5 - Math.sin(a) * 2.4, x + 18.5 + Math.cos(a) * 2.4, y + 13.5 + Math.sin(a) * 2.4, '#dfe4ee', 1); }
 }
 function drawWorkout(t, top) {
   const x = Math.round(elf.x), y = Math.round(elf.y) - top, fat = fatness(), side = 5 + Math.round(fat * .3), blink = t % 3400 < 130 ? 1 : 0;
   if (work.time < WORKOUT / 2) {
-    drawBike(top, t / 70); const bob = Math.floor(t / 140) % 2;
+    drawBike(work.bike, top, t / 70); const bob = Math.floor(t / 140) % 2;
     ctx.drawImage(sprite(bob ? 'rideA' : 'rideB', blink, 0, fat), x - 15 - PAD, y - 9 - SH + 2 - bob);
     line(x + side - 4, y - 21 - bob, x + 4, y - 18, '#147033'); ctx.fillStyle = '#ffd0a6'; ctx.fillRect(x + 4, y - 19, 3, 3);
   } else {
@@ -1352,7 +1356,7 @@ function draw(t) {
     if (q.x !== undefined) ctx.drawImage(im, q.x - (im.width >> 1), q.y - top - im.height - bob);
   }
   drawRex(t, top); drawPinball(t, top);
-  if (level.bike && !bikeUsed && !work && level.bike.y - top > -4 && level.bike.y - top < H + 24) drawBike(top, .6);
+  for (const b of level.bikes) if (!bikesUsed.includes(b.n) && !(work && work.bike === b) && b.y - top > -4 && b.y - top < H + 24) drawBike(b, top, .6);
   const s = level.goal, held = won && !dead;             // once grabbed, he carries it over his head
   const sx = Math.round(held ? elf.x : s.x + s.w / 2) - 6, sy = held ? Math.round(elf.y) - top - 44 : s.y - top - STAR_LOW - 10 + (calm ? 0 : Math.round(Math.sin(t / 350) * 2));
   if (sy < H) STAR.forEach((row, j) => [...row].forEach((c, i) => { if (c === '#') { ctx.fillStyle = i + j < 9 ? '#fff4cf' : j > 6 ? '#e0a512' : '#ffd23e'; ctx.fillRect(sx + i, sy + j, 1, 1); } }));
@@ -1432,14 +1436,14 @@ function start(saved) {
   loadTop();                                            // also wakes the scores API, so it is quick by the end of the climb
   resize();
   if (saved && saved.seed && !saved.won) {              // the page was refreshed mid-climb: carry on
-    stormMode = !!saved.storm; newGame(saved.seed); advise(false); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); burned = saved.burned || burned; bikeUsed = !!saved.bikeUsed; showToys(); warned = !!saved.warned; setTimeout(checkFull);
+    stormMode = !!saved.storm; newGame(saved.seed); advise(false); level = makeLevel(saved.seed, W, saved.H); paint(); taken = new Set(saved.taken); burned = saved.burned || burned; bikesUsed = saved.bikesUsed || []; showToys(); warned = !!saved.warned; setTimeout(checkFull);
     clock = saved.clock || 0; elf.y = saved.y; elf.x = saved.at * W; if (elf.y < -12) settle(); else elf.y = 0; cam = camGoal();
   } else newGame();
   const ro = new ResizeObserver(() => { if (stage.clientWidth) resize(); }); ro.observe(stage);
   requestAnimationFrame(frame);
 }
 const hot = window.claude?.hot;
-hot?.snapshot?.(() => ({seed: level.seed, storm: level.storm, H: level.H, at: elf.x / W, y: elf.y, clock, won, warned, burned, bikeUsed, taken: [...taken]}));
+hot?.snapshot?.(() => ({seed: level.seed, storm: level.storm, H: level.H, at: elf.x / W, y: elf.y, clock, won, warned, burned, bikesUsed, taken: [...taken]}));
 if (hot?.ready) hot.ready(start); else start(hot?.data);
 }
 </script>
