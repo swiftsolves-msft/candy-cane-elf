@@ -8,6 +8,8 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 
 - **Phone:** on-screen arrows and Jump
 - **Computer:** arrow keys or A and D to walk, Space to jump
+- **Controller:** stick or D-pad to walk, any face button to jump, Menu to pause. In menus and for initials, up and down choose, A confirms and B goes back. Built for the Amazon Luna pad over Bluetooth; pads that browsers report in the standard layout (Xbox, PlayStation) work too. Press a button once after the page loads so the browser notices the pad.
+- **TV remote:** where the TV's browser passes on its keys, arrows walk, the center button jumps and Play/Pause pauses
 
 ## Rules
 

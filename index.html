@@ -107,6 +107,13 @@ main #say{width:100%;height:44px;margin-top:12px;background:none;color:#fff;box-
 #talk p{margin:14px 0 0;font-size:15px}
 main #send{width:100%;height:52px;margin-top:14px;background:#ffd23e;color:#3d2600;touch-action:manipulation}
 #send:disabled{opacity:.5;cursor:default}
+#menu{position:absolute;z-index:3;left:50%;top:16px;transform:translateX(-50%);width:min(320px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-y:auto;display:grid;gap:10px;padding:14px 20px 20px;border-radius:12px;background:#7d0f20;box-shadow:0 0 0 4px #fff;text-align:center}
+#menu[hidden],#menu button[hidden]{display:none}
+#menu h2{margin:0;font-size:26px;line-height:1.2}
+main #menu button{width:100%;height:44px;font-size:18px;background:#fff;color:#a3152a;box-shadow:none;touch-action:manipulation}
+main #menu #m-go{background:#ffd23e;color:#3d2600}
+.pad main button:focus{outline:4px solid #1f6fe5;outline-offset:2px}
+#win #how{display:none}.pad #win #how{display:block;margin:8px 0 0;font-size:15px}
 main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulation}
 </style>
 <header>
@@ -142,6 +149,16 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
     <h2 id="scores-title">Top 10</h2><div id="tabs" hidden><button id="tab-day" aria-pressed="true">Today</button><button id="tab-ever" aria-pressed="false">All time</button></div><ol class="top"></ol><p class="where" role="status"></p>
     <button id="close">Close</button>
   </section>
+  <section id="menu" role="dialog" aria-labelledby="menu-title" hidden>
+    <h2 id="menu-title">Paused</h2>
+    <button id="m-go">Resume</button>
+    <button id="m-new">New game</button>
+    <button id="m-top">Leaderboard</button>
+    <button id="m-learn">Tutorial</button>
+    <button id="m-storm"></button>
+    <button id="m-sound"></button>
+    <button id="m-music"></button>
+  </section>
   <section id="talk" role="dialog" aria-labelledby="talk-title" hidden>
     <button id="hush" aria-label="Close feedback"><svg width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>
     <h2 id="talk-title">Send us feedback</h2>
@@ -158,6 +175,7 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
     <form id="record" hidden>
       <label for="initials">New record! Your initials</label>
       <div><input id="initials" maxlength="3" placeholder="AAA" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="done"><button id="save" disabled>Save</button></div>
+      <p id="how">Up or down picks a letter. A for next, B to go back.</p>
       <p id="oops" role="alert" hidden>That didn't save. Check your connection and try again.</p>
     </form>
     <section id="board" aria-labelledby="board-title"><h3 id="board-title">Top 10</h3><ol class="top"></ol><p class="where"></p></section>
@@ -184,7 +202,7 @@ footer p{margin:0;flex:1;text-align:center;font-size:16px}
 <footer>
   <button id="left" aria-label="Walk left"><svg width="28" height="28" viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor"><path d="M4 0h1v7H4V6H3V5H2V4H1V3h1V2h1V1h1z"/></svg></button>
   <button id="right" aria-label="Walk right"><svg width="28" height="28" viewBox="0 0 7 7" shape-rendering="crispEdges" fill="currentColor"><path d="M3 0H2v7h1V6h1V5h1V4h1V3H5V2H4V1H3z"/></svg></button>
-  <p>Arrow keys or A and D to walk, Space to jump</p>
+  <p id="how-to">Arrow keys or A and D to walk, Space to jump</p>
   <button id="jump">Jump</button>
 </footer>
 <script>
@@ -1203,7 +1221,7 @@ el('comment').addEventListener('submit', async e => {
 });
 /* The trophy button opens the board at any time and pauses the climb */
 function openBoard(on) {
-  paused = on; letGo(); jumpAsked = 0; el('scores').hidden = !on; el('trophy').setAttribute('aria-expanded', on);
+  el('menu').hidden = true; paused = on; letGo(); jumpAsked = 0; el('scores').hidden = !on; el('trophy').setAttribute('aria-expanded', on);
   if (on) { tab = 'day'; if (!SCORES_URL) loadLocal(); showTop(); if (SCORES_URL) { if (!shared) document.querySelector('#scores .where').textContent = 'Loading'; loadTop().then(showTop); } el('close').focus({preventScroll: true}); }
   else document.activeElement?.blur();
 }
@@ -1497,8 +1515,9 @@ function draw(t) {
 /* ---------- Input ---------- */
 const map = {ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump', Space:'jump'};
 const press = (a, on) => { el(a).classList.toggle('on', on); if (two) { if (on && !two.done && !paused && a !== 'jump') two.api?.press(a === 'left' ? -1 : 1); return; } if (a === 'jump') { if (on) jumpAsked = performance.now() + 120; } else keys[a] = on; };
-addEventListener('keydown', e => { const a = map[e.code]; if (!a || (won && !(two && !two.done)) || paused) return; e.preventDefault(); if (!e.repeat) press(a, true); });
-addEventListener('keyup', e => { const a = map[e.code]; if (a) { if (!won) e.preventDefault(); press(a, false); } });
+const codeOf = e => e.code || {13: 'Enter', 32: 'Space', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown'}[e.keyCode];   // some TV remotes leave the code out
+addEventListener('keydown', e => { const a = map[codeOf(e)]; if (!a || (won && !(two && !two.done)) || paused) return; e.preventDefault(); if (!e.repeat) press(a, true); });
+addEventListener('keyup', e => { const a = map[codeOf(e)]; if (a) { if (!won) e.preventDefault(); press(a, false); } });
 ['left', 'right', 'jump'].forEach(a => {
   const b = el(a);
   b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(a, true); });
@@ -1527,7 +1546,7 @@ el('bad').append(...[3, 2, COOKIE, PRETZEL, HOTDOG].map(k => toyPicture(k)));
 el('gym').prepend(picture(BIKE.img, 'exercise bike').firstChild);
 function openTutorial(on) {
   if (on && !el('scores').hidden) openBoard(false);
-  paused = on; letGo(); jumpAsked = 0; el('tutorial').hidden = !on; if (on) el('shut').focus({preventScroll: true}); else document.activeElement?.blur();
+  el('menu').hidden = true; paused = on; letGo(); jumpAsked = 0; el('tutorial').hidden = !on; if (on) el('shut').focus({preventScroll: true}); else document.activeElement?.blur();
 }
 el('learn').addEventListener('click', () => openTutorial(true));
 el('shut').addEventListener('click', () => openTutorial(false));
@@ -1538,9 +1557,123 @@ function showPick() {
 }
 ['again', 'new'].forEach(id => el(id).addEventListener('click', () => { if (paused) { openBoard(false); openTutorial(false); } if (id === 'again' && offered) startTwo(); else newGame(); el(id).blur(); }));
 
+/* ---------- Pause menu, and playing by controller or TV remote ----------
+   Built around the Amazon Luna pad. Browsers know many pads and report them in one standard layout, but over
+   Bluetooth Chrome has no layout for the Luna pad, so its own button numbers are read here. */
+function openMenu(on) {
+  if (on) { openBoard(false); openTutorial(false); el('m-storm').hidden = moving || won; el('m-storm').textContent = `Winter advisory mode: ${level.storm ? 'on' : 'off'}`; menuSound(); }
+  paused = on; letGo(); jumpAsked = 0; el('menu').hidden = !on; if (on) el('m-go').focus(); else document.activeElement?.blur();
+}
+function menuSound() { el('m-sound').textContent = `Sound: ${soundOn ? 'on' : 'off'}`; el('m-music').textContent = `Music: ${musicOn ? 'on' : 'off'}`; }
+el('m-go').addEventListener('click', () => openMenu(false));
+el('m-new').addEventListener('click', () => { openMenu(false); newGame(); });
+el('m-top').addEventListener('click', () => { openMenu(false); openBoard(true); });
+el('m-learn').addEventListener('click', () => { openMenu(false); openTutorial(true); });
+el('m-storm').addEventListener('click', () => { openMenu(false); el('storm').click(); });
+for (const id of ['sound', 'music']) el('m-' + id).addEventListener('click', () => { el(id).click(); menuSound(); });
+
+const PANELS = ['talk', 'menu', 'tutorial', 'scores', 'win'];
+const panel = () => PANELS.map(el).find(p => !p.hidden) || null;
+const playing = () => !paused && (!won || !!(two && !two.done));
+const spelling = () => !el('win').hidden && !el('record').hidden && el('talk').hidden && !paused;
+let padUsed = false, spun = false;                      // spun = the initials are being picked letter by letter, not typed
+let shownPanel = null, panelAt = 0;
+const byPad = {}, byKey = {};                           // when each action last came from the pad and from a key: some TVs send both for one press
+
+function setInitials(v) { const i = el('initials'); i.value = v; i.dispatchEvent(new Event('input')); spun = true; if (document.activeElement !== i) i.focus({preventScroll: true}); i.setSelectionRange(v.length - 1, v.length); }
+function spell(act) {
+  const v = el('initials').value, end = v.slice(-1);
+  if (el('save').textContent !== 'Save') return;        // already on its way
+  if (!v) setInitials('A');
+  else if (act === 'up' || act === 'down') setInitials(v.slice(0, -1) + String.fromCharCode(65 + (end.charCodeAt(0) - 65 + (act === 'up' ? 1 : 25)) % 26));
+  else if (act === 'left' || act === 'back') setInitials(v.slice(0, -1) || 'A');
+  else if (v.length < 3) setInitials(v + 'A');
+  else if (act === 'ok') el('save').click();
+}
+function steer(p, act) {                                // move around a panel, or press what is chosen
+  if (act === 'back') { if (p === el('talk')) openTalk(false); else if (p !== el('win')) { openBoard(false); openTutorial(false); } return; }
+  const all = [...p.querySelectorAll('button,input,textarea')].filter(b => !b.disabled && b.offsetParent), at = all.indexOf(document.activeElement);
+  if (act === 'ok') { if (at < 0) all[0]?.focus(); else if (all[at].tagName === 'BUTTON') all[at].click(); return; }
+  const step = act === 'up' || act === 'left' ? -1 : 1;
+  if (all.length < 2) { p.scrollTop += step * 80; return; }
+  all[at < 0 ? 0 : (at + step + all.length) % all.length].focus();
+}
+const tooSoon = () => performance.now() - panelAt < 600;   // a jump pressed as the game ends must not press Play again
+
+/* Keys: the arrows and Enter also work the panels, for a TV remote. In play, Enter jumps */
+const ACTS = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'ok'};
+addEventListener('keydown', e => {
+  const now = performance.now(), act = ACTS[codeOf(e)], p = panel(), at = document.activeElement;
+  if (e.keyCode === 179 || e.key === 'MediaPlayPause') { if (!e.repeat) { if (!el('menu').hidden) openMenu(false); else if (playing()) openMenu(true); } return; }
+  if (!act || at === el('words')) return;
+  const stop = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if ((p || act === 'ok') && now - byPad[act] < 250) return stop();
+  byKey[act] = now;
+  if (!p) { if (act === 'ok' && playing() && at?.tagName !== 'BUTTON') { stop(); if (!e.repeat) { press('jump', true); setTimeout(press, 100, 'jump', false); } } return; }
+  if (act === 'ok' && (tooSoon() || e.repeat)) return stop();
+  if (at === el('initials')) { if (act === 'up' || act === 'down' || (spun && (act !== 'ok' || at.value.length < 3))) { stop(); spell(act); } return; }
+  if (act !== 'ok' || !p.contains(at)) { stop(); steer(p, act); }
+}, true);
+el('initials').addEventListener('keydown', e => { if (e.key.length === 1 || e.key === 'Backspace') spun = false; });
+
+function readPad(p) {
+  const id = p.id || '', ax = p.axes, any = (...list) => list.some(n => p.buttons[n]?.pressed), s = {};
+  s.x = ax[0] || 0; s.y = ax[1] || 0; s.jump = any(0, 1, 2, 3);
+  if (p.mapping === 'standard') {
+    s.up = any(12); s.down = any(13); s.left = any(14); s.right = any(15); s.ok = any(0); s.back = any(1); s.menu = any(8, 9); return s;
+  }
+  const cable = /1949\D+0?419/i.test(id), luna = cable || /luna|0?171\D+0?419/i.test(id);
+  const n = Math.round((ax[9] + 1) * 3.5);              // the D-pad as one dial of eight steps, up being -1
+  if (ax.length > 9 && n >= 0 && n < 8 && Math.abs(n * 2 / 7 - 1 - ax[9]) < .04) { s.up = n < 2 || n > 6; s.right = n > 0 && n < 4; s.down = n > 2 && n < 6; s.left = n > 4; }
+  else if (ax.length === 8 && (luna || /Linux|Android|CrOS/.test(navigator.userAgent))) { s.left = ax[6] < -.9; s.right = ax[6] > .9; s.up = ax[7] < -.9; s.down = ax[7] > .9; }
+  if (luna && !cable && /Windows/.test(navigator.userAgent)) { s.ok = any(0, 1); s.back = any(2, 3); }   // A and B are reported in either order there
+  else { s.ok = any(0); s.back = any(1); }
+  s.menu = luna ? any(6, 9, 10, 11) || (cable && any(7)) : any(8, 9);
+  return s;
+}
+const was = {}, again = {};
+function padAct(act, now) {
+  const p = panel();
+  if ((p || act === 'ok') && now - byKey[act] < 250) return;
+  byPad[act] = now;
+  if (act === 'menu') { if (p && p !== el('win')) steer(p, 'back'); else if (playing()) openMenu(true); return; }
+  if (!p) return;
+  if ((act === 'ok' || act === 'back') && tooSoon()) return;
+  if (spelling()) spell(act); else steer(p, act);
+}
+function pollPad() {                                    // once a frame: browsers send no events for pad buttons
+  const now = performance.now(), p = panel();
+  if (p !== shownPanel) { shownPanel = p; panelAt = now; spun = false; }
+  let pads = []; try { pads = [...navigator.getGamepads?.() || []].filter(g => g && g.connected !== false); } catch {}   // not allowed in this frame
+  if (!pads.length && !padUsed) return;
+  const s = {}; for (const g of pads) {
+    const r = readPad(g), edge = d => was[d] ? .3 : .45;   // a little slack, so a stick near the edge doesn't chatter
+    s.left ||= r.left || r.x < -edge('left'); s.right ||= r.right || r.x > edge('right');
+    s.up ||= r.up || r.y < -edge('up') - .15; s.down ||= r.down || r.y > edge('down') + .15;
+    for (const b of ['jump', 'ok', 'back', 'menu']) s[b] ||= r[b];
+  }
+  const fresh = a => s[a] && !was[a];
+  if (!padUsed && Object.values(s).some(Boolean)) {
+    padUsed = true; document.body.classList.add('pad'); el('initials').inputMode = 'none';
+    el('how-to').textContent = 'Stick or D-pad to walk, A to jump, Menu to pause';
+  }
+  if (padUsed && (fresh('jump') || fresh('menu')) && audio?.state !== 'running' && navigator.userActivation?.hasBeenActive !== false) wakeSound();
+  if (padUsed && spelling() && !el('initials').value && !tooSoon()) setInitials('A');
+  const live = playing() && !p;
+  for (const a of ['left', 'right']) if (!!s[a] !== !!was[a] && (live || !s[a])) press(a, !!s[a]);
+  if (live && fresh('jump') && !(now - byKey.ok < 250)) { byPad.ok = now; press('jump', true); }
+  if (!s.jump && was.jump) press('jump', false);
+  const before = {...was}; for (const a of ['left', 'right', 'up', 'down', 'jump', 'ok', 'back', 'menu']) was[a] = !!s[a];
+  if (live) { if (s.menu && !before.menu) padAct('menu', now); return; }
+  for (const a of ['ok', 'back', 'menu']) if (s[a] && !before[a]) { padAct(a, now); return; }
+  for (const a of ['up', 'down', 'left', 'right']) if (s[a] && (!before[a] || now > again[a])) { again[a] = now + (before[a] ? 110 : 420); padAct(a, now); return; }
+}
+addEventListener('gamepaddisconnected', () => { if (padUsed && playing() && moving && !panel()) openMenu(true); });   // flat battery: wait for him
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') el('initials').inputMode = ''; }, true);
+
 /* ---------- Loop ---------- */
 let last = 0;
-function frame(t) { const dt = Math.max(0, Math.min(.033, (t - last) / 1000)); last = t; if (!two) { if (!paused) update(dt, t); draw(t); } requestAnimationFrame(frame); }
+function frame(t) { const dt = Math.max(0, Math.min(.033, (t - last) / 1000)); last = t; pollPad(); if (!two) { if (!paused) update(dt, t); draw(t); } requestAnimationFrame(frame); }
 function start(saved) {
   loadTop();                                            // also wakes the scores API, so it is quick by the end of the climb
   resize();
