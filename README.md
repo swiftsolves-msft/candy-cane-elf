@@ -1,6 +1,6 @@
 # Candy Cane Elf
 
-A retro pixel-art climbing game for phones and computers. Help the elf hop from the snowy village up into the night sky and grab the star before the 90-second timer runs out.
+A retro pixel-art climbing game for phones and computers. Help the elf hop from the snowy village up into the night sky and grab the star before the 100-second timer runs out.
 
 **Play:** https://swiftsolves-msft.github.io/candy-cane-elf/
 
