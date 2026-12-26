@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Candy cane elf</title>
-<meta name="description" content="A retro pixel-art climbing game with a Christmas elf. The player walks and jumps up small, randomly placed candy-striped platforms, from a snowy village into the night sky, collecting teddy bears, footballs, cocoa mugs and pumpkin pie on the way to a gold star 8 to 12 screens up. Bears and footballs score points, pie and cocoa make the elf fatter and weaken his jump, and a long fall or the 100-second countdown ends the game. Reindeer graze below and Santa crosses a giant moon at the top. Every play builds a new random climb. Keyboard or touch. Vertical platformer, holiday game.">
+<meta name="description" content="A retro pixel-art climbing game with a Christmas elf. The player walks and jumps up small, randomly placed candy-striped platforms, from a snowy village into the night sky, collecting teddy bears, footballs, cocoa mugs and pumpkin pie on the way to a gold star 8 to 12 screens up. Bears and footballs score points, pie and cocoa make the elf fatter and weaken his jump, and a long fall or the 120-second countdown ends the game. Reindeer graze below and Santa crosses a giant moon at the top. Every play builds a new random climb. Keyboard or touch. Vertical platformer, holiday game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
 <style>
@@ -101,7 +101,7 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
   <p id="score" role="status">Score 0</p>
   <button id="sound" aria-label="Sound effects" aria-pressed="true"><svg width="28" height="28" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M6 0h2v1H6zM5 1h4v1h1v2h1v4h1v1h1v2H1V9h1V8h1V4h1V2h1zM5 12h4v1H8v1H6v-1H5z"/><path class="off" fill="none" stroke="#fff" stroke-width="2" d="M1 1l12 12"/></svg></button>
   <button id="music" aria-label="Music" aria-pressed="true"><svg width="28" height="28" viewBox="0 0 14 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M4 1h9v9h-1v1H9v-1H8V8h1V7h2V4H6v7H5v1H2v-1H1V9h1V8h2z"/><path class="off" fill="none" stroke="#fff" stroke-width="2" d="M1 1l12 12"/></svg></button>
-  <p id="timer" role="timer" aria-label="Seconds left">100</p>
+  <p id="timer" role="timer" aria-label="Seconds left">120</p>
 </header>
 <main id="stage">
   <canvas id="game" role="img" aria-label="Pixel-art Christmas elf climbing snow-topped platforms from a village into the night sky"></canvas>
@@ -903,7 +903,7 @@ let won = false, dead = false;                          // won = game over eithe
 const MEDALS = [{name: 'Gold', pace: 6, points: 500}, {name: 'Silver', pace: 7, points: 250}, {name: 'Bronze', pace: 8, points: 100}];
 const medalNow = () => MEDALS.find(m => clock <= m.pace * level.screens);
 let medal = null;                                       // the one won at the star
-const LIMIT = 100, POINTS_PER_SECOND = 10;                // countdown in seconds, and what each second left is worth at the star
+const LIMIT = 120, POINTS_PER_SECOND = 10;                // countdown in seconds, and what each second left is worth at the star
 let doomed = false;                                     // time ran out: he drops through everything to the snow
 let bonus = 0, timeLeft = 0, count = null, game = 0, shownTime = '';
 let arcade = null, waitAt = 0;                          // arcade = a turn on the pinball machine under way
