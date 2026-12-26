@@ -52,7 +52,7 @@ main #learn{width:auto;height:52px;padding:0 26px;background:#ffd23e;color:#3d26
 #tutorial h2{margin:0 44px 8px;font-size:26px;line-height:1.2}
 #tutorial h3{margin:8px 0 0;font-size:19px;line-height:1.2;color:#ffd23e}
 #tutorial ul{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 0;margin:4px 0 0;padding:0;list-style:none}
-#good li{width:33.33%;font-size:20px;font-weight:700;line-height:1.2}
+#good li{width:25%;display:flex;flex-direction:column;justify-content:flex-end;font-size:20px;font-weight:700;line-height:1.2}
 #bad li{width:20%}
 #tutorial #gym{display:flex;align-items:center;justify-content:center;gap:12px}
 #tutorial #gym canvas{margin:0}
@@ -1360,13 +1360,15 @@ el('storm').addEventListener('click', () => {
   newGame(seed, true); el('storm').blur();
 });
 // Tutorial: pictures and points, offered beside the storm switch
-function picture(kind, points) {
-  const li = document.createElement('li'), img = TOYS[kind].img, c = layer(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0);
-  c.setAttribute('role', 'img'); c.setAttribute('aria-label', TOYS[kind].name); c.style.height = img.height * 2 + 'px'; li.append(c); if (points) li.append(String(TOYS[kind].points)); return li;
+function picture(img, name, points) {
+  const li = document.createElement('li'), c = layer(img.width, img.height); c.getContext('2d').drawImage(img, 0, 0);
+  c.setAttribute('role', 'img'); c.setAttribute('aria-label', name); c.style.height = Math.min(46, img.height * 2) + 'px'; li.append(c); if (points) li.append(String(points)); return li;
 }
-el('good').append(...[1, 0, CONSOLE, GIFT, GUITAR, SHIP].map(k => picture(k, true)));
-el('bad').append(...[3, 2, COOKIE, PRETZEL, HOTDOG].map(k => picture(k)));
-{ const c = layer(BIKE.img.width, BIKE.img.height); c.getContext('2d').drawImage(BIKE.img, 0, 0); c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Exercise bike'); c.style.height = BIKE.img.height * 2 + 'px'; el('gym').prepend(c); }
+const toyPicture = (kind, scored) => picture(TOYS[kind].img, TOYS[kind].name, scored && TOYS[kind].points);
+el('good').append(toyPicture(1, true), toyPicture(0, true), toyPicture(CONSOLE, true), picture(PINBALL, 'pinball machine', TOYS[PRIZE].points),
+  toyPicture(GIFT, true), picture(REX[0][0], 'T-rex', TOYS[GOLD].points), toyPicture(GUITAR, true), toyPicture(SHIP, true));
+el('bad').append(...[3, 2, COOKIE, PRETZEL, HOTDOG].map(k => toyPicture(k)));
+el('gym').prepend(picture(BIKE.img, 'exercise bike').firstChild);
 function openTutorial(on) {
   if (on && !el('scores').hidden) openBoard(false);
   paused = on; letGo(); jumpAsked = 0; el('tutorial').hidden = !on; if (on) el('shut').focus({preventScroll: true}); else document.activeElement?.blur();
