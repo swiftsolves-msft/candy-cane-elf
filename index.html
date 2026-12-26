@@ -349,6 +349,10 @@ const SOUNDS = {
     for (let i = 0; i < 9; i++) { const hz = [1047, 1319, 1568][i % 3] * (i > 5 ? 2 : 1); tone(ac, out, t + i * .06, .14, hz, hz, .24, 'triangle'); }
     tone(ac, out, t + .56, .4, 2093, 2093, .24, 'triangle');
   },
+  boom(ac, out, t) {                                    // a distant firework: thump, then crackle
+    tone(ac, out, t, .22, 120, 45, .4, 'sine'); rush(ac, out, t, .3, 900, 200, .5, 'lowpass');
+    for (let i = 0; i < 5; i++) rush(ac, out, t + .16 + Math.random() * .4, .025, 5200, 3000, .22, 'highpass');
+  },
   tick(ac, out, t) { tone(ac, out, t, .05, 1500, 1100, .22); rush(ac, out, t, .02, 5000, 3000, .3, 'highpass'); }
 };
 function play(name) {
@@ -931,7 +935,7 @@ function newGame(seed = Math.floor(Math.random() * 2 ** 31), sameSong = false) {
   level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
   cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; arcade = null; waitAt = 0; bikesUsed = []; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
-  drift = {}; gift = null; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
+  drift = {}; gift = null; show = null; sparks = []; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
   taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
   el('win').hidden = el('full').hidden = true;
 }
@@ -1015,6 +1019,30 @@ function drawRex(t, top) {
   const waving = gift || t % 2600 < 700, im = REX[waving && Math.floor(t / 170) % 2 ? 1 : 0][x.flip];
   ctx.drawImage(im, x.x - 16, x.y - top - im.height + 2);
 }
+/* Fireworks over the star: a four-second show in the sky behind the platforms. Sparks live in view coordinates */
+const SHOW = 4, SKY_COLORS = [['#ffd23e', '#fff4cf'], ['#ff4d5e', '#ffb3bb'], ['#3fe070', '#d0ffd9'], ['#5fc8ff', '#e0f6ff'], ['#ff5fd0', '#ffd6f3'], ['#ffffff', '#ffd23e']];
+let show = null, sparks = [];                           // show = {time, next} while it runs
+function updateShow(dt) {
+  if (show) {
+    show.time += dt;
+    if (show.time >= show.next && show.time < SHOW - 1) {
+      show.next += calm ? .8 : .13 + Math.random() * .14;
+      const x = W * (.08 + Math.random() * .84), y = H * (.07 + Math.random() * .48), big = 105 + Math.random() * 85, [one, two] = SKY_COLORS[Math.floor(Math.random() * SKY_COLORS.length)], ring = Math.random() < .35, n = ring ? 38 : 64;
+      for (let i = 0; i < n; i++) { const a = i / n * 6.283 + Math.random() * .12, v = ring ? big : big * (.25 + Math.random() * .85); sparks.push({x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .75 + Math.random() * .35, age: 0, c: i % 3 ? one : two}); }
+      play('boom');
+    }
+    if (show.time >= SHOW) show = null;
+  }
+  for (const p of sparks) { p.age += dt; p.vx *= 1 - 2.3 * dt; p.vy = p.vy * (1 - 2.3 * dt) + 30 * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+  sparks = sparks.filter(p => p.age < p.life);
+}
+function drawShow() {
+  for (const p of sparks) {
+    const old = p.age / p.life, x = Math.round(p.x), y = Math.round(p.y); if (old > .7 && (x + y + Math.floor(p.age * 24)) % 2) continue;   // twinkles out
+    ctx.fillStyle = p.c; ctx.fillRect(x, y, old < .8 ? 2 : 1, old < .8 ? 2 : 1);
+    if (old < .6) for (const k of [.035, .07]) ctx.fillRect(Math.round(p.x - p.vx * k), Math.round(p.y - p.vy * k), 1, 1);   // a short tail
+  }
+}
 function doom() {
   doomed = true; work = null; arcade = null; letGo(); el('full').hidden = true;
   elf.on = null; elf.floor = false; elf.from = elf.y; elf.vx = 0; elf.vy = -150;   // one last startled hop
@@ -1028,7 +1056,7 @@ function runBonus(dt) {
   if (!count.left) {
     count = null;
     if (medal) { bonus += medal.points * boost(); showToys(); play('powerup'); pops.push({x: elf.x, y: elf.y - 62, l: 1.4, text: '+' + medal.points * boost()}); }
-    showResult(false, medal ? 1100 : 700);
+    showResult(false, Math.max(medal ? 1100 : 700, show ? (SHOW - show.time) * 1000 : 0));   // the end screen waits for the last firework
   }
 }
 function showTime() {
@@ -1040,6 +1068,7 @@ function end(splat) {
   won = true; dead = splat; play(splat ? 'splatter' : 'applause'); musicLevel(.4); letGo(); el('full').hidden = true; elf.vx = splat ? 0 : elf.vx;
   if (splat) for (let i = 0; i < 46; i++) puffs.push({x: elf.x + (Math.random() - .5) * 20, y: elf.y - 4, vx: (Math.random() - .5) * 150, vy: -20 - Math.random() * 90, l: .6 + Math.random() * .7, c: ['#23a045','#e0213b','#ffffff','#ffd21f'][i % 4]});
   else for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283; puffs.push({x: elf.x, y: elf.y - 44, vx: Math.cos(a) * (30 + i % 4 * 18), vy: Math.sin(a) * (30 + i % 3 * 18), l: 1 + i % 5 * .15, c: ['#ffd23e','#ffffff','#ff4d5e'][i % 3]}); }
+  if (!splat) { show = {time: 0, next: .1}; sparks = []; }
   if (splat) showResult(true, 1100); else { medal = medalNow() || null; timeLeft = Math.max(0, Math.ceil(LIMIT - clock)); } if (!splat) count = {left: Math.max(0, Math.ceil(LIMIT - clock)), wait: .8, due: 0};
 }
 /* ---------- Leaderboard: shared by every player once SCORES_URL is set, otherwise kept in this browser ---------- */
@@ -1244,7 +1273,7 @@ function headedForSplat() {
 const TURN = Math.PI / 4, TURN_EVERY = .5;              // an eighth of a turn, twice a second
 const turns = () => elf.tumble > 0 ? 1 + Math.floor(elf.tumble / TURN_EVERY) : 0;
 function update(dt, t) {
-  updateHerd(dt); updateFlight(dt); updateDrift(dt);
+  updateShow(dt); updateHerd(dt); updateFlight(dt); updateDrift(dt);
   updateWorkout(dt); updateArcade(dt);
   const want = won || doomed || work || arcade ? 0 : (keys.right - keys.left) * walkSpeed();
   if (want || jumpAsked > t) moving = true;
@@ -1325,6 +1354,7 @@ function draw(t) {
   }
   ctx.fillStyle = '#ffffff';
   flakes.forEach(f => f.z === 1 && flake(f));
+  drawShow();
   for (const p of level.list) if (p.y - top > -20 && p.y - top < H + 2) ctx.drawImage(p.img, p.x - 1, p.y - top - 1);
   for (const q of level.toys) if (inPlay(q) && q.y - top > -4 && q.y - top < H + 30) {
     const im = TOYS[q.kind].img, bob = calm || q.float ? 0 : Math.round(Math.sin(t / 300 + q.i) * .9 + .9);
