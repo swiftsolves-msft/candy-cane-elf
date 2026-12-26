@@ -339,6 +339,13 @@ const SOUNDS = {
     rasp.frequency.value = 31; depth.gain.value = 45; rasp.connect(depth); depth.connect(o.frequency); rasp.start(t); rasp.stop(t + .52);
     rush(ac, out, t, .45, 900, 300, .7, 'bandpass', 1.5);
   },
+  ding(ac, out, t) {                                    // one pinball bumper
+    const hz = [880, 1047, 1319, 1568][Math.floor(Math.random() * 4)]; tone(ac, out, t, .16, hz, hz, .26, 'triangle'); tone(ac, out, t, .05, hz * 2, hz * 2, .1); rush(ac, out, t, .03, 3000, 1500, .3);
+  },
+  jackpot(ac, out, t) {                                 // bells tumbling over each other
+    for (let i = 0; i < 9; i++) { const hz = [1047, 1319, 1568][i % 3] * (i > 5 ? 2 : 1); tone(ac, out, t + i * .06, .14, hz, hz, .24, 'triangle'); }
+    tone(ac, out, t + .56, .4, 2093, 2093, .24, 'triangle');
+  },
   tick(ac, out, t) { tone(ac, out, t, .05, 1500, 1100, .22); rush(ac, out, t, .02, 5000, 3000, .3, 'highpass'); }
 };
 function play(name) {
@@ -547,10 +554,11 @@ const TOYS = [
   // zigzags up past him, twice as fast as the gifts fall
   {name: 'alien spaceship', sound: 'warble', points: 1000, art: ['........aaaaa........','.......aazzzaa.......','.......azKzKza.......','.......aazzzaa.......','....GGGGGGGGGGGGG....','..GGGGGGGGGGGGGGGGG..','.GYGGGxGGGYGGGxGGGYG.','..DDDDDDDDDDDDDDDDD..','....DDDDDDDDDDDDD....','......a.......a......']},
   // handed over by the T-rex, never found lying about
-  {name: 'gold present', sound: 'powerup', points: 400, art: ['..rr.rrr.rr..','...rrrrrrr...','YYYYYrrrYYYYY','YYYYYrrrYYYYY','OOOOOrrrOOOOO','.YYYYrrrYYYY.','.YYYYrrrYYYY.','.rrrrrrrrrrr.','.YYYYrrrYYYY.','.OOOOrrrOOOO.']}
+  {name: 'gold present', sound: 'powerup', points: 400, art: ['..rr.rrr.rr..','...rrrrrrr...','YYYYYrrrYYYYY','YYYYYrrrYYYYY','OOOOOrrrOOOOO','.YYYYrrrYYYY.','.YYYYrrrYYYY.','.rrrrrrrrrrr.','.YYYYrrrYYYY.','.OOOOrrrOOOO.']},
+  {name: 'pinball prize', sound: 'jackpot', points: 275, treat: 1, art: ['Y']}
 ];
 const BIKE = {edge: '#c3c9d6', art: ['................GGG.....','...............G.k......','................kk......','................kk......','....kkkkkk......kk......','.....kkkk.......kk......','.......G.......kk.......','.......G.......kk.......','.......GrrrrrrrrDDDD....','.......Gr.....rDD..DD...','......rrr....rDD....DD..','......rr.r..r.D......D..','.....rr...rr..D......D..','.....rr...rr..D......D..','....rr........D......D..','....rr........DD....DD..','...rr..........DD..DD...','...rr...........DDDD....','..kkkkkkkkkkkkkkkkkkkk..']};
-const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9, SHIP = 10, GOLD = 11;
+const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9, SHIP = 10, GOLD = 11, PRIZE = 12;
 for (const toy of [...TOYS, BIKE]) {
   const a = toy.art, w = a[0].length, c = toy.img = document.createElement('canvas'); c.width = w + 2; c.height = a.length + 2;
   const g = c.getContext('2d'), on = (x, y) => a[y] && a[y][x] && a[y][x] !== '.';
@@ -569,6 +577,18 @@ const REX = [['..................rrrr........','................rrrrrrr.......',
   }
   return c;
 }));
+/* ---------- The pinball machine: side on, with the player's end on the left ---------- */
+const PINBALL = (() => {
+  const w = 25, h = 36, c = layer(w + 2, h + 2), g = c.getContext('2d'), grid = {};
+  const box = (x, y, bw, bh, color) => { for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) grid[[x + i, y + j]] = color; };
+  box(3, 24, 2, 12, '#aab2c5'); box(20, 24, 2, 12, '#aab2c5'); box(2, 35, 4, 1, '#aab2c5'); box(19, 35, 4, 1, '#aab2c5');
+  for (let i = 0; i < 24; i++) { const up = Math.floor(i / 5); box(i, 20 - up, 1, 8 + up, '#8a2fd0'); box(i, 23 - (up >> 1), 1, 2, '#ffd23e'); box(i, 19 - up, 1, 1, '#a6ecff'); }
+  box(0, 19, 2, 3, '#e0213b');
+  box(14, 3, 10, 13, '#2a1a6a'); box(13, 0, 12, 3, '#ff3fb4'); box(15, 4, 8, 11, '#120d30');
+  const on = (x, y) => grid[[x, y]];
+  for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) { const k = on(x, y) || (on(x-1, y) || on(x+1, y) || on(x, y-1) || on(x, y+1) ? '#1b1430' : ''); if (k) { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1); } }
+  return c;
+})();
 const TOYS_PER_SCREEN = 3;
 // The climb is cut into equal slices and each slice hides one toy on a random platform, so they never bunch up
 function placeToys(seed, screens, goalY, list) {
@@ -695,11 +715,18 @@ function makeLevel(seed, W, H) {
     rex = {p, x: Math.round(p.x + p.w / 2), y: p.y, flip: den() < .5 ? 1 : 0};
     toys.push({i: 1004, kind: GOLD, x: rex.x, y: rex.y, given: true});
   }
+  // the pinball machine: any roomy platform that nobody else is using
+  const arc = random(seed ^ 0x2d6f13b9), halls = list.filter(p => !p.goal && !p.ledge && p !== spot && !(rex && p === rex.p) && p.w >= 34 && p.y < -40 && p.y > goalY + 60), open = halls.filter(p => !busy(p));
+  const plain = halls.filter(p => !toys.some(q => q.i >= 1000 && q.y === p.y && q.x >= p.x && q.x <= p.x + p.w)), rooms = open.length ? open : plain, hall = rooms[Math.floor(arc() * rooms.length)];
+  if (hall) {
+    for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === hall.y && toys[i].x >= hall.x && toys[i].x <= hall.x + hall.w) toys.splice(i, 1);
+    toys.push({i: 1005, kind: PRIZE, x: hall.x + hall.w - 12, y: hall.y, given: true});
+  }
   // parachutes: each opens above the view the first time he climbs past its height (counted in screens)
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
   toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)},
     {i: 2004, kind: SHIP, float: after(4.55, 7.3), rise: true});   // enters below the view, on screens 5 to 8
-  return {seed, screens, H, W, top, goal, list, ledge, toys, rex, storm: stormy, bike: spot ? {p: spot, x: Math.round(spot.x + spot.w / 2), y: spot.y} : null};
+  return {seed, screens, H, W, top, goal, list, ledge, toys, rex, pinball: hall ? {p: hall, x: hall.x + hall.w - 12, y: hall.y} : null, storm: stormy, bike: spot ? {p: spot, x: Math.round(spot.x + spot.w / 2), y: spot.y} : null};
 }
 
 /* ---------- Scene ---------- */
@@ -879,6 +906,7 @@ let medal = null;                                       // the one won at the st
 const LIMIT = 90, POINTS_PER_SECOND = 10;                // countdown in seconds, and what each second left is worth at the star
 let doomed = false;                                     // time ran out: he drops through everything to the snow
 let bonus = 0, timeLeft = 0, count = null, game = 0, shownTime = '';
+let arcade = null, waitAt = 0;                          // arcade = a turn on the pinball machine under way
 let burned = {treats: 0, slow: 0}, work = null, bikeUsed = false, still = 0;   // work = the workout under way
 let score = 0, treats = 0, slowed = 0, pops = [];
 const over = p => elf.x > p.x - 4 && elf.x < p.x + p.w + 4;
@@ -893,7 +921,7 @@ function advise(on) {                                   // the storm banner: onc
 function newGame(seed = Math.floor(Math.random() * 2 ** 31), sameSong = false) {
   level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
-  cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; bikeUsed = false; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
+  cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; arcade = null; waitAt = 0; bikeUsed = false; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
   drift = {}; gift = null; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
   taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
   el('win').hidden = el('full').hidden = true;
@@ -979,7 +1007,7 @@ function drawRex(t, top) {
   ctx.drawImage(im, x.x - 16, x.y - top - im.height + 2);
 }
 function doom() {
-  doomed = true; work = null; letGo(); el('full').hidden = true;
+  doomed = true; work = null; arcade = null; letGo(); el('full').hidden = true;
   elf.on = null; elf.floor = false; elf.from = elf.y; elf.vx = 0; elf.vy = -150;   // one last startled hop
 }
 // At the star: hold for a moment, then pour the remaining seconds into the score
@@ -1127,6 +1155,40 @@ function updateWorkout(dt) {
   if (left > 0) return;
   burned.treats += work.treats; burned.slow += work.slowed; work = null; bikeUsed = true; jumpAsked = 0; showToys(); play('bell');
 }
+/* A turn at pinball: stand still at the machine for six seconds of play, then the prize and a snack's worth of belly */
+const PLAY_TIME = 6;
+function updateArcade(dt) {
+  const m = level.pinball; if (!m) return;
+  if (!arcade) {
+    const on = !taken.has(1005) && !won && !doomed && !work && elf.floor && elf.on === m.p && Math.abs(elf.x - m.x + 6) < 17 && !keys.left && !keys.right && Math.abs(elf.vx) < 15;
+    waitAt = on ? waitAt + dt : 0; if (waitAt < .3) return;
+    arcade = {time: 0, ding: .2}; waitAt = 0; jumpAsked = 0; elf.flip = 0;
+  }
+  arcade.time += dt; elf.x = m.x - 15; elf.vx = 0;
+  if ((arcade.ding -= dt) <= 0 && arcade.time < PLAY_TIME - .3) {
+    arcade.ding = .18 + Math.random() * .4; play('ding');
+    puffs.push({x: m.x + 2 + Math.random() * 8, y: m.y - 38, vx: (Math.random() - .5) * 40, vy: -25, l: .4, c: ['#ffd23e', '#ff3fb4', '#a6ecff'][Math.floor(Math.random() * 3)]});
+  }
+  if (arcade.time < PLAY_TIME) return;
+  arcade = null; jumpAsked = 0; const q = level.toys.find(q => q.i === 1005); pickUp(q); checkFull();
+}
+function drawPinball(t, top) {
+  const m = level.pinball; if (!m || m.y - top < -4 || m.y - top > H + 40) return;
+  const x = m.x - 13 + (arcade && Math.floor(t / 90) % 5 === 0 ? 1 : 0), y = m.y - top - PINBALL.height + 1; ctx.drawImage(PINBALL, x, y);
+  const lit = ['#ff4d5e', '#ffd23e', '#3fe070', '#a6ecff'], beat = Math.floor(t / (arcade ? 110 : 600));
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { ctx.fillStyle = (i * 2 + j * 3 + beat) % (arcade ? 3 : 5) ? '#3a2f6e' : lit[(i + j + beat) % 4]; ctx.fillRect(x + 17 + i * 2 + (i > 0 ? i - 1 : 0) * 0, y + 6 + j * 3, 2, 2); }
+  if (arcade) { const a = arcade.time * 3.1, bx = 4 + Math.abs((a * 7) % 24 - 12); ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x + 1 + bx), Math.round(y + 17 - bx / 5 - Math.abs(Math.sin(a * 2)) * 2), 2, 2); }
+  else if (taken.has(1005)) { ctx.fillStyle = 'rgba(10,7,30,.45)'; ctx.fillRect(x + 16, y + 5, 8, 11); }
+}
+function drawPlayer(t, top) {
+  const x = Math.round(elf.x), y = Math.round(elf.y) - top, fat = fatness(), side = 5 + Math.round(fat * .3), push = Math.floor(t / 160) % 3 === 0 ? 1 : 0;
+  ctx.drawImage(sprite('lift', t % 3400 < 130 ? 1 : 0, 0, fat), x - 11 - PAD + push, y - SH + 2);
+  line(x + side - 4 + push, y - 14, x + 5 + push, y - 15, '#147033'); ctx.fillStyle = '#ffd0a6'; ctx.fillRect(x + 5 + push, y - 16, 3, 3);
+  bar(x, y, arcade.time / PLAY_TIME);
+}
+function bar(x, y, part) {                              // progress over his head
+  ctx.fillStyle = '#1b1430'; ctx.fillRect(x - 13, y - 58, 26, 5); ctx.fillStyle = '#4a4668'; ctx.fillRect(x - 12, y - 57, 24, 3); ctx.fillStyle = '#5fe07f'; ctx.fillRect(x - 12, y - 57, Math.round(24 * part), 3);
+}
 function line(x0, y0, x1, y1, color, size = 2) {        // a chunky pixel line, for arms
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1); ctx.fillStyle = color;
   for (let i = 0; i <= n; i++) ctx.fillRect(Math.round(mix(x0, x1, i / n)), Math.round(mix(y0, y1, i / n)), size, size);
@@ -1149,8 +1211,7 @@ function drawWorkout(t, top) {
     for (const s of [-1, 1]) for (const [d, h, c] of [[15, 13, '#e0213b'], [19, 9, '#ffd23e']]) { const px = x + s * d - 1; ctx.fillStyle = '#1b1430'; ctx.fillRect(px - 1, bar - (h >> 1) - 1, 5, h + 2); ctx.fillStyle = c; ctx.fillRect(px, bar - (h >> 1), 3, h); }
     for (const s of [-1, 1]) { ctx.fillStyle = '#ffd0a6'; ctx.fillRect(x + s * (side + 4) - 1, bar - 1, 3, 3); }
   }
-  const done = Math.round(24 * work.time / WORKOUT);    // progress bar over his head
-  ctx.fillStyle = '#1b1430'; ctx.fillRect(x - 13, y - 58, 26, 5); ctx.fillStyle = '#4a4668'; ctx.fillRect(x - 12, y - 57, 24, 3); ctx.fillStyle = '#5fe07f'; ctx.fillRect(x - 12, y - 57, done, 3);
+  bar(x, y, work.time / WORKOUT);
 }
 function headedForSplat() {
   if (elf.floor || won) return false;
@@ -1163,8 +1224,8 @@ const TURN = Math.PI / 4, TURN_EVERY = .5;              // an eighth of a turn, 
 const turns = () => elf.tumble > 0 ? 1 + Math.floor(elf.tumble / TURN_EVERY) : 0;
 function update(dt, t) {
   updateHerd(dt); updateFlight(dt); updateDrift(dt);
-  updateWorkout(dt);
-  const want = won || doomed || work ? 0 : (keys.right - keys.left) * walkSpeed();
+  updateWorkout(dt); updateArcade(dt);
+  const want = won || doomed || work || arcade ? 0 : (keys.right - keys.left) * walkSpeed();
   if (want || jumpAsked > t) moving = true;
   if (moving && !won) clock += dt;
   if (clock >= LIMIT && !won && !doomed) doom();
@@ -1177,7 +1238,7 @@ function update(dt, t) {
   if (want) elf.flip = want < 0 ? 1 : 0;
   elf.x = Math.max(10 + fatness() / 2, Math.min(W - 10 - fatness() / 2, elf.x + elf.vx * dt));
   elf.step += Math.abs(elf.vx) * dt;
-  if (!won && !doomed && !work && jumpAsked > t && elf.floor) { elf.vy = -JUMP * jumpPower(); elf.floor = false; elf.on = null; elf.from = elf.y; jumpAsked = 0; puff(4); play('jump'); }
+  if (!won && !doomed && !work && !arcade && jumpAsked > t && elf.floor) { elf.vy = -JUMP * jumpPower(); elf.floor = false; elf.on = null; elf.from = elf.y; jumpAsked = 0; puff(4); play('jump'); }
   if (elf.floor && elf.on && !over(elf.on)) { elf.floor = false; elf.on = null; elf.from = elf.y; elf.vy = 0; }   // walked off an edge
   elf.air = elf.floor ? 0 : elf.air + dt;
   elf.tumble = headedForSplat() ? elf.tumble + dt : 0;
@@ -1195,7 +1256,7 @@ function update(dt, t) {
     }
   }
   if (!work) updateRex(dt);
-  if (!won && !doomed && !work) {
+  if (!won && !doomed && !work && !arcade) {
     collect();
     // the game is won by touching the star itself, which hangs a small jump above the last platform
     const g = level.goal;
@@ -1248,7 +1309,7 @@ function draw(t) {
     const im = TOYS[q.kind].img, bob = calm || q.float ? 0 : Math.round(Math.sin(t / 300 + q.i) * .9 + .9);
     if (q.x !== undefined) ctx.drawImage(im, q.x - (im.width >> 1), q.y - top - im.height - bob);
   }
-  drawRex(t, top);
+  drawRex(t, top); drawPinball(t, top);
   if (level.bike && !bikeUsed && !work && level.bike.y - top > -4 && level.bike.y - top < H + 24) drawBike(top, .6);
   const s = level.goal, held = won && !dead;             // once grabbed, he carries it over his head
   const sx = Math.round(held ? elf.x : s.x + s.w / 2) - 6, sy = held ? Math.round(elf.y) - top - 44 : s.y - top - STAR_LOW - 10 + (calm ? 0 : Math.round(Math.sin(t / 350) * 2));
@@ -1259,6 +1320,7 @@ function draw(t) {
   const walking = elf.floor && Math.abs(elf.vx) > 8;
   const pose = !elf.floor ? KICK[Math.floor(elf.air / .08) % 4] : elf.skid ? 'stride' : walking ? (Math.floor(elf.step / 8) % 2 ? 'pass' : 'stride') : 'stand';
   if (work) drawWorkout(t, top);
+  else if (arcade) drawPlayer(t, top);
   else if (dead) ctx.drawImage(flat, Math.round(elf.x) - 16, Math.round(elf.y) - top - flat.height + 2);
   else if (turns()) {                                   // tumbling: spin the whole elf about his middle
     ctx.save(); ctx.imageSmoothingEnabled = false;
