@@ -4,7 +4,7 @@ const { TableClient } = require('@azure/data-tables');
 const { DefaultAzureCredential } = require('@azure/identity');
 const { randomUUID } = require('node:crypto');
 
-const SIZE = 10, MAX_SCORE = 10000;                      // a storm night can give about 7700; the rest is room for new collectibles
+const SIZE = 10, MAX_SCORE = 20000;                      // a storm night can give about 10500; the rest is room for new collectibles
 const PARTITION = 'top';
 
 // In Azure the function signs in as itself (managed identity), so there is no key to store or leak.

@@ -334,6 +334,11 @@ const SOUNDS = {
     wob.frequency.setValueAtTime(7, t); wob.frequency.linearRampToValueAtTime(19, t + .95); depth.gain.value = 130; wob.connect(depth); depth.connect(o.frequency); depth.connect(o2.frequency); wob.start(t); wob.stop(t + 1);
     [0, .07, .14].forEach((d, i) => tone(ac, out, t + .92 + d, .06, 1760 + i * 440, 1760 + i * 440, .16));
   },
+  roar(ac, out, t) {                                    // a small, friendly roar
+    const o = tone(ac, out, t, .5, 210, 95, .5, 'sawtooth'), rasp = ac.createOscillator(), depth = ac.createGain();
+    rasp.frequency.value = 31; depth.gain.value = 45; rasp.connect(depth); depth.connect(o.frequency); rasp.start(t); rasp.stop(t + .52);
+    rush(ac, out, t, .45, 900, 300, .7, 'bandpass', 1.5);
+  },
   tick(ac, out, t) { tone(ac, out, t, .05, 1500, 1100, .22); rush(ac, out, t, .02, 5000, 3000, .3, 'highpass'); }
 };
 function play(name) {
@@ -521,8 +526,10 @@ function drawHerd(t, top) {
   }
 }
 
+const layer = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
 /* ---------- Toys to collect ---------- */
-const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a', V:'#9a5be0', v:'#6f37b4', Y:'#ffd23e', s:'#dfe9ff', p:'#c47a35', h:'#d8553a', H:'#a53a26', x:'#ff3fb4', z:'#3fe070', N:'#f3d9a4', a:'#a6ecff'};
+const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a', V:'#9a5be0', v:'#6f37b4', Y:'#ffd23e', s:'#dfe9ff', p:'#c47a35', h:'#d8553a', H:'#a53a26', x:'#ff3fb4', z:'#3fe070', N:'#f3d9a4', a:'#a6ecff', O:'#d99a12'};
 const TOYS = [
   {name: 'teddy bears', sound: 'squeeze', points: 100, art: ['.bb.....bb.','bbbbbbbbbbb','.bbbbbbbbb.','.bbEbbbEbb.','.bblllllbb.','.bbllEllbb.','..brrrrrb..','.bbblllbbb.','bbblllllbbb','.bbblllbbb.','.lbb...bbl.']},
   {name: 'footballs', sound: 'whistle', points: 50, art: ['....ooooo....','..ooooooooo..','.owoowowoowo.','oowowwwwwowoo','dowoowowoowod','.dwooooooowd.','..ddooooodd..','....ddddd....']},
@@ -538,10 +545,12 @@ const TOYS = [
   {name: 'hot dog', sound: 'munch', treat: 3, slow: .02, art: ['...ttttttttttt...','.ttttttttttttttt.','hhhYYhhhYYhhhYYhh','hhYhhYhYhhYhYhhYh','HYhhhhYhhhhYhhhYH','.ttttttttttttttt.','.utttttttttttttu.','..uuuuuuuuuuuuu..']},
   {name: 'axe guitar', sound: 'riff', points: 500, edge: '#1d1040', art: ['......zz.......','......zzz......','......zz.......','.......N.......','.......N.......','.......N.......','.......N.......','.......N.......','x......N......z','xxx....N....zzz','xxxxx..N..zzzzz','.xxxxxxNzzzzzz.','..xxxxwwwzzzz..','..xxxxxNzzzzz..','..xxxxwwwzzzz..','.xxxxxxwzzzzzz.','.xxxxx...zzzzz.','xxxx.......zzzz','xx...........zz']},
   // zigzags up past him, twice as fast as the gifts fall
-  {name: 'alien spaceship', sound: 'warble', points: 1000, art: ['........aaaaa........','.......aazzzaa.......','.......azKzKza.......','.......aazzzaa.......','....GGGGGGGGGGGGG....','..GGGGGGGGGGGGGGGGG..','.GYGGGxGGGYGGGxGGGYG.','..DDDDDDDDDDDDDDDDD..','....DDDDDDDDDDDDD....','......a.......a......']}
+  {name: 'alien spaceship', sound: 'warble', points: 1000, art: ['........aaaaa........','.......aazzzaa.......','.......azKzKza.......','.......aazzzaa.......','....GGGGGGGGGGGGG....','..GGGGGGGGGGGGGGGGG..','.GYGGGxGGGYGGGxGGGYG.','..DDDDDDDDDDDDDDDDD..','....DDDDDDDDDDDDD....','......a.......a......']},
+  // handed over by the T-rex, never found lying about
+  {name: 'gold present', sound: 'powerup', points: 400, art: ['..rr.rrr.rr..','...rrrrrrr...','YYYYYrrrYYYYY','YYYYYrrrYYYYY','OOOOOrrrOOOOO','.YYYYrrrYYYY.','.YYYYrrrYYYY.','.rrrrrrrrrrr.','.YYYYrrrYYYY.','.OOOOrrrOOOO.']}
 ];
 const BIKE = {edge: '#c3c9d6', art: ['................GGG.....','...............G.k......','................kk......','................kk......','....kkkkkk......kk......','.....kkkk.......kk......','.......G.......kk.......','.......G.......kk.......','.......GrrrrrrrrDDDD....','.......Gr.....rDD..DD...','......rrr....rDD....DD..','......rr.r..r.D......D..','.....rr...rr..D......D..','.....rr...rr..D......D..','....rr........D......D..','....rr........DD....DD..','...rr..........DD..DD...','...rr...........DDDD....','..kkkkkkkkkkkkkkkkkkkk..']};
-const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9, SHIP = 10;
+const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9, SHIP = 10, GOLD = 11;
 for (const toy of [...TOYS, BIKE]) {
   const a = toy.art, w = a[0].length, c = toy.img = document.createElement('canvas'); c.width = w + 2; c.height = a.length + 2;
   const g = c.getContext('2d'), on = (x, y) => a[y] && a[y][x] && a[y][x] !== '.';
@@ -550,6 +559,16 @@ for (const toy of [...TOYS, BIKE]) {
     if (k) { g.fillStyle = k; g.fillRect(x + 1, y + 1, 1, 1); }
   }
 }
+/* ---------- The T-rex: in one game out of three he waits on a platform in his Christmas hat with a present ---------- */
+const REX_ODDS = 1 / 3, REX_COLORS = {g:'#7cc24e', d:'#4d8a33', l:'#e6efb0', r:'#e0213b', w:'#ffffff', E:'#1b1430', m:'#a3324a'};
+const REX = [['..................rrrr........','................rrrrrrr.......','...............rrrrrrrrr......','.............wwrrrrrrrrrr.....','.............wwwwwwwwwwwwww...','...............wwwwwwwwwwww...','..............gggggggggggg....','..............ggggEwgggggggg..','..............ggggEEggggggggg.','..............gggggggggggggdg.','..............ggggggggggggggg.','..............gggggwgwgwgwgwg.','.............ggggggmmmmmm.....','.............gggggggggggg.....','............gggggggll.........','...........ggggggglllg........','..........ggggggglllgggg......','.g.......ggggggggllll..d......','.gg.....gggggggggllll.........','..ggg..ggggggggggllll.........','...gggggdggggggggllll.........','....ggggdgggggggggll..........','.....ggggdggggggggg...........','.......ggggdddggggg...........','........ggggg.gggg............','........gggg...ggg............','.........ggg...ggg............','.........gggg..gggg...........','........ggddd.ggddd...........'], ['..................rrrr........','................rrrrrrr.......','...............rrrrrrrrr......','.............wwrrrrrrrrrr.....','.............wwwwwwwwwwwwww...','...............wwwwwwwwwwww...','..............gggggggggggg....','..............ggggEwgggggggg..','..............ggggEEggggggggg.','..............gggggggggggggdg.','..............ggggggggggggggg.','..............gggggwgwgwgwgwg.','.............ggggggmmmmmm.....','.............gggggggggggg.....','............gggggggll..gg.....','...........ggggggglllggg......','.g........ggggggglllgg........','.gg......ggggggggllll.........','.ggg....gggggggggllll.........','..ggg..ggggggggggllll.........','...gggggdggggggggllll.........','....ggggdgggggggggll..........','.....ggggdggggggggg...........','.......ggggdddggggg...........','........ggggg.gggg............','........gggg...ggg............','.........ggg...ggg............','.........gggg..gggg...........','........ggddd.ggddd...........']].map(art => [0, 1].map(flip => {
+  const w = 30, c = layer(w + 2, art.length + 2), g = c.getContext('2d'), on = (x, y) => art[y] && art[y][x] && art[y][x] !== '.';
+  for (let y = -1; y <= art.length; y++) for (let x = -1; x <= w; x++) {
+    const k = on(x, y) ? REX_COLORS[art[y][x]] : on(x-1, y) || on(x+1, y) || on(x, y-1) || on(x, y+1) ? '#1b1430' : '';
+    if (k) { g.fillStyle = k; g.fillRect(flip ? w - x : x + 1, y + 1, 1, 1); }
+  }
+  return c;
+}));
 const TOYS_PER_SCREEN = 3;
 // The climb is cut into equal slices and each slice hides one toy on a random platform, so they never bunch up
 function placeToys(seed, screens, goalY, list) {
@@ -667,16 +686,25 @@ function makeLevel(seed, W, H) {
   const gym = random(seed ^ 0x19c4e7b3), low = list.filter(p => !p.goal && !p.ledge && p.y < -2 * H - 20 && p.y > -5 * H), big = low.filter(p => p.w >= 30), spare = big.filter(p => !busy(p));
   const gyms = spare.length ? spare : big.length ? big : low, spot = gyms[Math.floor(gym() * gyms.length)];
   if (spot) for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === spot.y && toys[i].x >= spot.x && toys[i].x <= spot.x + spot.w) toys.splice(i, 1);
+  // the T-rex: a roomy platform between screens 2 and 4, never the bike's
+  const den = random(seed ^ 0x5e2a91c7), dens = list.filter(p => !p.goal && !p.ledge && p !== spot && p.y < -H - 10 && p.y > -4 * H && p.w >= 30), quiet = dens.filter(p => !busy(p));
+  let rex = null;
+  if (den() < REX_ODDS && dens.length) {
+    const pool = quiet.length ? quiet : dens, p = pool[Math.floor(den() * pool.length)];
+    for (let i = toys.length - 1; i >= 0; i--) if (toys[i].y === p.y && toys[i].x >= p.x && toys[i].x <= p.x + p.w) toys.splice(i, 1);
+    rex = {p, x: Math.round(p.x + p.w / 2), y: p.y, flip: den() < .5 ? 1 : 0};
+    toys.push({i: 1004, kind: GOLD, x: rex.x, y: rex.y, given: true});
+  }
   // parachutes: each opens above the view the first time he climbs past its height (counted in screens)
   const fall = random(seed ^ 0x2c1b3c6d), after = (a, b) => mix(a, b, fall()) * H;
   toys.push({i: 2001, kind: GIFT, float: after(3.05, 5)}, {i: 2002, kind: GIFT, float: after(5.2, 7.2)}, {i: 2003, kind: PRETZEL, float: after(6.05, 7.2)},
     {i: 2004, kind: SHIP, float: after(4.55, 7.3), rise: true});   // enters below the view, on screens 5 to 8
-  return {seed, screens, H, W, top, goal, list, ledge, toys, storm: stormy, bike: spot ? {p: spot, x: Math.round(spot.x + spot.w / 2), y: spot.y} : null};
+  return {seed, screens, H, W, top, goal, list, ledge, toys, rex, storm: stormy, bike: spot ? {p: spot, x: Math.round(spot.x + spot.w / 2), y: spot.y} : null};
 }
 
 /* ---------- Scene ---------- */
 let W = 0, H = 200, level = null, cam = 0, far, near, sky, bulbs = [], flakes = [], clouds = [];
-const layer = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
 
 function pine(g, x, base, h, col, light) {
   for (let i = 0; i < h; i++) {
@@ -866,7 +894,7 @@ function newGame(seed = Math.floor(Math.random() * 2 ** 31), sameSong = false) {
   level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
   cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; bikeUsed = false; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
-  drift = {}; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
+  drift = {}; gift = null; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
   taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
   el('win').hidden = el('full').hidden = true;
 }
@@ -894,7 +922,7 @@ function showToys() {
 }
 const DRIFT_SPEED = 21, MAGNET = 20;                    // the pretzel is pulled sideways towards him, much slower than he walks
 let drift = {};                                         // parachutes that have opened this game, by toy number
-const inPlay = q => !taken.has(q.i) && (!q.float || (drift[q.i] && !drift[q.i].gone));
+const inPlay = q => !taken.has(q.i) && !q.given && (!q.float || (drift[q.i] && !drift[q.i].gone));
 function updateDrift(dt) {
   for (const q of level.toys) if (q.float && !taken.has(q.i)) {
     let d = drift[q.i];
@@ -921,12 +949,34 @@ function updateDrift(dt) {
     q.x = Math.round(d.at * W + Math.sin(d.age * 1.4) * 9); q.y = Math.round(d.y);
   }
 }
-function collect() {
-  for (const q of level.toys) if (inPlay(q) && Math.abs(elf.x - q.x) < (TOYS[q.kind].treat ? 9 : 13) && elf.y > q.y - 11 && elf.y - 28 < q.y) {
+function pickUp(q) {
     taken.add(q.i); showToys(); if (TOYS[q.kind].sound) play(TOYS[q.kind].sound);
     if (TOYS[q.kind].points) pops.push({x: q.x, y: q.y - 46, l: .9, text: '+' + TOYS[q.kind].points * boost()});
     for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; puffs.push({x: q.x, y: q.y - 7, vx: Math.cos(a) * 45, vy: Math.sin(a) * 45 - 15, l: .45, c: i % 2 ? '#ffd23e' : '#ffffff'}); }
+}
+function collect() {
+  for (const q of level.toys) if (inPlay(q) && Math.abs(elf.x - q.x) < (TOYS[q.kind].treat ? 9 : 13) && elf.y > q.y - 11 && elf.y - 28 < q.y) {
+    pickUp(q);
   }
+}
+let gift = null;                                        // the present on its way from the T-rex to the elf
+function updateRex(dt) {
+  const x = level.rex, q = x && level.toys.find(q => q.i === 1004);
+  if (!x || taken.has(1004) || won || doomed) { gift = null; return; }
+  if (!gift) {
+    if (Math.abs(elf.x - x.x) < 17 && elf.y > x.y - 28 && elf.y - 28 < x.y) { gift = {time: 0, x: x.x + (x.flip ? -8 : 8), y: x.y - 16}; play('roar'); }
+    return;
+  }
+  gift.time += dt;
+  if (gift.time < .7) { gift.y -= 26 * dt; return; }     // he holds it up, then it hops over to the elf wherever he is
+  const dx = elf.x - gift.x, dy = elf.y - 14 - gift.y, far = Math.hypot(dx, dy), step = 260 * dt;
+  if (far > step + 4) { gift.x += dx / far * step; gift.y += dy / far * step; return; }
+  q.x = Math.round(elf.x); q.y = Math.round(elf.y); gift = null; pickUp(q);
+}
+function drawRex(t, top) {
+  const x = level.rex; if (!x || x.y - top < -4 || x.y - top > H + 40) return;
+  const waving = gift || t % 2600 < 700, im = REX[waving && Math.floor(t / 170) % 2 ? 1 : 0][x.flip];
+  ctx.drawImage(im, x.x - 16, x.y - top - im.height + 2);
 }
 function doom() {
   doomed = true; work = null; letGo(); el('full').hidden = true;
@@ -1144,6 +1194,7 @@ function update(dt, t) {
       if (!won && (doomed || elf.y - elf.from > level.H)) end(true);          // fell more than a screen below where he left
     }
   }
+  if (!work) updateRex(dt);
   if (!won && !doomed && !work) {
     collect();
     // the game is won by touching the star itself, which hangs a small jump above the last platform
@@ -1197,6 +1248,7 @@ function draw(t) {
     const im = TOYS[q.kind].img, bob = calm || q.float ? 0 : Math.round(Math.sin(t / 300 + q.i) * .9 + .9);
     if (q.x !== undefined) ctx.drawImage(im, q.x - (im.width >> 1), q.y - top - im.height - bob);
   }
+  drawRex(t, top);
   if (level.bike && !bikeUsed && !work && level.bike.y - top > -4 && level.bike.y - top < H + 24) drawBike(top, .6);
   const s = level.goal, held = won && !dead;             // once grabbed, he carries it over his head
   const sx = Math.round(held ? elf.x : s.x + s.w / 2) - 6, sy = held ? Math.round(elf.y) - top - 44 : s.y - top - STAR_LOW - 10 + (calm ? 0 : Math.round(Math.sin(t / 350) * 2));
@@ -1213,6 +1265,7 @@ function draw(t) {
     ctx.translate(Math.round(elf.x), Math.round(elf.y) - top - 16); ctx.rotate(turns() * TURN * (elf.flip ? -1 : 1));
     ctx.drawImage(sprite(pose, 0, elf.flip, fatness()), -11 - PAD, -17); ctx.restore();
   } else ctx.drawImage(sprite(pose, t % 3400 < 130 ? 1 : 0, elf.flip, fatness()), Math.round(elf.x) - 11 - PAD, Math.round(elf.y) - top - SH + 2 - (pose === 'pass' ? 1 : 0));
+  if (gift) { const im = TOYS[GOLD].img; ctx.drawImage(im, Math.round(gift.x) - (im.width >> 1), Math.round(gift.y) - top - (im.height >> 1)); }
   puffs.forEach(p => { ctx.fillStyle = p.c || '#ffffff'; ctx.fillRect(Math.floor(p.x), Math.floor(p.y) - top, 2, 2); });
   pops.forEach(p => [...p.text].forEach((ch, n) => (DIGITS[ch] || []).forEach((row, j) => [...row].forEach((c, i) => {
     if (c !== '#') return; const x = Math.round(p.x) - p.text.length * 5 + n * 10 + i * 2, y = Math.round(p.y) - top + j * 2;
