@@ -23,13 +23,13 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - Fall more than a whole screen, or run out of time, and he goes splat.
 - Each second left when he touches the star adds 10 points.
 - Race medals go by pace: gold (6 seconds a screen or faster) adds 500, silver (7) adds 250, bronze (8) adds 100. The timer's color shows the medal still within reach.
-- The top 3 scores are saved with your initials. Tap the trophy to see them.
+- The top 10 scores are saved with your initials. Tap the trophy to see them.
 
 The game is all in `index.html`, with no build step. Art, sounds and music are generated in code.
 
 ## Shared leaderboard
 
-Without any setup, scores stay in each player's browser. To share one top 3 between all players:
+Without any setup, scores stay in each player's browser. To share one top 10 between all players:
 
 1. Open [Azure Cloud Shell](https://shell.azure.com) in Bash mode and run:
 
