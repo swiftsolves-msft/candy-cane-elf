@@ -23,6 +23,11 @@ read -r NAME URL < <(az deployment group create --resource-group "$GROUP" --name
 echo "Uploading the code..."
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 cp -r api/. "$WORK/"
+# Which country an address is in: a free public list (PDDL), checked against its published checksum. Without it, stats say "Unknown"
+LIST=https://github.com/sapics/ip-location-db/releases/download
+if curl -fsSL --retry 3 -o "$WORK/country.mmdb" "$LIST/latest/user-country.mmdb" && SUM="$(curl -fsSL --retry 3 "$LIST/checksum/user-country.mmdb.sha256")" \
+  && [ "$(sha256sum "$WORK/country.mmdb" | cut -d' ' -f1)" = "$(echo "$SUM" | grep -oE '[0-9a-f]{64}' | head -1)" ]; then echo "Country list ready."
+else rm -f "$WORK/country.mmdb"; echo "Could not get the country list. Everything else will work; run this again later to add countries."; fi
 (cd "$WORK" && npm install --omit=dev --no-audit --no-fund --silent && zip -qr app.zip . -x app.zip)
 for try in 1 2 3 4 5 6; do                              # new permissions can take a few minutes to reach storage
   if az functionapp deployment source config-zip --resource-group "$GROUP" --name "$NAME" --src "$WORK/app.zip" --output none; then break; fi

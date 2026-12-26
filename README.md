@@ -47,7 +47,7 @@ There are two boards. Today's top 10 starts afresh at 7 AM Eastern and is always
 
 Players can also send a comment when a game ends. Comments go to the `feedback` table with the score and initials. `deploy.sh` prints a private link for reading them as a transcript; run it again to see the link again. To replace the link, delete the `FEEDBACK_KEY` setting on the function app and run `deploy.sh`.
 
-The game also reports each visit and game to the `plays` table: how it ended, time played, score, highest screen and items collected. IP addresses are never stored, only a scrambled code that tells visitors apart. The totals are on a second private page that `deploy.sh` prints.
+The game also reports each visit and game to the `plays` table: how it ended, time played, score, highest screen and items collected. IP addresses are never stored, only a scrambled code that tells visitors apart and the country, looked up on the server in the public [user-country](https://github.com/sapics/ip-location-db) list. Run `deploy.sh` now and then to refresh that list. The totals are on a second private page that `deploy.sh` prints.
 
 The API can't tell a real score from a made-up one under the limit. Delete unwanted rows from the `scores` table in the Azure portal.
 
