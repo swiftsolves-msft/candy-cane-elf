@@ -45,6 +45,8 @@ The game calls a small Azure Function (`api/`), and the function reads and write
 
 There are two boards. Today's top 10 starts afresh at 7 AM Eastern and is always shown first; the all-time top 10 never resets and has its own tab. Past days stay in the table, each under its own partition key, such as `day-2026-12-26`. All-time scores are under `top`.
 
+Players can also send a comment when a game ends. Comments go to the `feedback` table with the score and initials. `deploy.sh` prints a private link for reading them as a transcript; run it again to see the link again. To replace the link, delete the `FEEDBACK_KEY` setting on the function app and run `deploy.sh`.
+
 The API can't tell a real score from a made-up one under the limit. Delete unwanted rows from the `scores` table in the Azure portal.
 
 To remove everything: `az group delete --name candy-cane-elf`

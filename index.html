@@ -57,7 +57,7 @@ main #learn{width:auto;height:52px;padding:0 26px;background:#ffd23e;color:#3d26
 #tutorial #gym{display:flex;align-items:center;justify-content:center;gap:12px}
 #tutorial #gym canvas{margin:0}
 #tutorial canvas{position:static;display:block;width:auto;height:40px;margin:0 auto 2px}
-main #shut{position:absolute;top:8px;right:8px;width:44px;height:44px;background:#fff;color:#a3152a;box-shadow:none;touch-action:manipulation}
+main #shut,main #hush{position:absolute;top:8px;right:8px;width:44px;height:44px;background:#fff;color:#a3152a;box-shadow:none;touch-action:manipulation}
 #storm small{font-size:14px;font-weight:500;color:#c9d3ee}
 #storm i{flex:none;width:52px;height:28px;border-radius:14px;background:#5b5676;position:relative}
 #storm i::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:10px;background:#fff;transition:left .15s}
@@ -95,6 +95,16 @@ ol.top li span{width:1.6em;text-align:left}
 ol.top li b{flex:1;text-align:left;letter-spacing:.12em}
 ol.top li.new{background:#ffd23e;color:#3d2600}
 @media(max-height:640px){#win{padding:12px 16px}#win h2{font-size:22px}#win #final{margin-top:2px;font-size:20px}#tally{display:none}#board{margin:8px 0;padding:6px 14px}#board h3{font-size:16px}#board .top li{font-size:17px;padding-block:0}#win #again{height:46px}}
+main #say{width:100%;height:44px;margin-top:12px;background:none;color:#fff;box-shadow:inset 0 0 0 2px #fff;font-size:17px;touch-action:manipulation}
+#say[hidden],#talk[hidden]{display:none}
+#talk{position:absolute;z-index:3;left:50%;top:16px;transform:translateX(-50%);width:min(340px,calc(100% - 32px));max-height:calc(100% - 32px);overflow-y:auto;padding:14px 18px 16px;border-radius:12px;background:#7d0f20;box-shadow:0 0 0 4px #fff;text-align:center}
+#talk h2{margin:4px 44px 14px 0;font-size:23px;line-height:1.2;text-align:left}
+#talk textarea{display:block;width:100%;height:112px;padding:10px 12px;border:0;border-radius:10px;background:#fff;color:#2a1216;font:500 17px/1.4 system-ui,sans-serif;resize:none;-webkit-user-select:text;user-select:text}
+#talk textarea::placeholder{color:#75606a}
+#talk textarea:focus-visible{outline:3px solid #ffd23e;outline-offset:2px}
+#talk p{margin:14px 0 0;font-size:15px}
+main #send{width:100%;height:52px;margin-top:14px;background:#ffd23e;color:#3d2600;touch-action:manipulation}
+#send:disabled{opacity:.5;cursor:default}
 main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulation}
 </style>
 <header>
@@ -129,6 +139,15 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
     <h2 id="scores-title">Top 10</h2><div id="tabs" hidden><button id="tab-day" aria-pressed="true">Today</button><button id="tab-ever" aria-pressed="false">All time</button></div><ol class="top"></ol><p class="where" role="status"></p>
     <button id="close">Close</button>
   </section>
+  <section id="talk" role="dialog" aria-labelledby="talk-title" hidden>
+    <button id="hush" aria-label="Close feedback"><svg width="20" height="20" viewBox="0 0 10 10" aria-hidden="true"><path stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M1.5 1.5l7 7M8.5 1.5l-7 7"/></svg></button>
+    <h2 id="talk-title">Send us feedback</h2>
+    <form id="comment">
+      <textarea id="words" maxlength="500" rows="4" aria-label="Your comments" placeholder="Your comments"></textarea>
+      <button id="send" disabled>Send</button>
+      <p id="sent" role="status">Includes your score and initials.</p>
+    </form>
+  </section>
   <section id="win" hidden>
     <h2 id="result">You reached the star!</h2>
     <p id="final"></p>
@@ -140,6 +159,7 @@ main #again{width:100%;background:#ffd23e;color:#3d2600;touch-action:manipulatio
     </form>
     <section id="board" aria-labelledby="board-title"><h3 id="board-title">Top 10</h3><ol class="top"></ol><p class="where"></p></section>
     <button id="again">Play again</button>
+    <button id="say" hidden>Send us feedback</button>
   </section>
 </main>
 <style>
@@ -935,7 +955,7 @@ function newGame(seed = Math.floor(Math.random() * 2 ** 31), sameSong = false) {
   level = makeLevel(seed, W, H); paint(); advise(level.storm);
   Object.assign(elf, {x: W / 2, y: 0, vx: 0, vy: 0, floor: true, on: null, flip: 0});
   cam = 22 - H; clock = 0; moving = won = dead = doomed = false; elf.tumble = 0; bonus = 0; count = null; medal = null; burned = {treats: 0, slow: 0}; work = null; arcade = null; waitAt = 0; bikesUsed = []; still = 0; game++; puffs = []; pops = []; elf.from = 0; jumpAsked = 0;
-  drift = {}; gift = null; show = null; sparks = []; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
+  said = false; myName = ''; el('talk').hidden = true; drift = {}; gift = null; show = null; sparks = []; if (!sameSong) nextSong(); newHerd(); flight = -1; flown = false;
   taken.clear(); showToys(); warned = false; clearTimeout(warnTimer);
   el('win').hidden = el('full').hidden = true;
 }
@@ -1078,6 +1098,7 @@ let resets = '';                                        // when the shared board
 let size = SCORES_URL ? 3 : TOP_SIZE;                   // how many places there are; the scores API says, and an older one only keeps 3
 let top3 = [], allTime = null, tab = 'day';             // today's list and, from the shared server only, the all-time one; tab = which the trophy panel shows
 let fresh = null, ever = false, shared = false;         // fresh = the entry just added, highlighted; ever = it made the all-time list too; shared = the lists came from the server
+let canSay = false, said = false, myName = '';         // canSay = the server takes comments; said = one was sent about this game
 let loading = null, paused = false;
 const ask = (path, options = {}) => {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 15000);
@@ -1089,7 +1110,7 @@ function loadLocal() {
   try { const saved = JSON.parse(localStorage.getItem(TOP_KEY)); if (Array.isArray(saved)) top3 = tidy(saved); } catch {}   // storage blocked: the list lasts until the page closes
 }
 function takeLists(all) {
-  size = all.size || 3; resets = all.resets || ''; top3 = tidy(all.top); allTime = Array.isArray(all.all) ? tidy(all.all) : null; shared = true;
+  canSay = !!all.feedback; size = all.size || 3; resets = all.resets || ''; top3 = tidy(all.top); allTime = Array.isArray(all.all) ? tidy(all.all) : null; shared = true;
 }
 function loadTop() {
   if (!SCORES_URL) { loadLocal(); return Promise.resolve(); }
@@ -1123,18 +1144,36 @@ function showTop() {                                    // the end of a game alw
   el('tabs').hidden = !allTime; el('tab-day').setAttribute('aria-pressed', !old); el('tab-ever').setAttribute('aria-pressed', old);
 }
 for (const id of ['day', 'ever']) el('tab-' + id).addEventListener('click', () => { tab = id; showTop(); });
-function askInitials(on) { el('record').hidden = !on; el('board').hidden = el('again').hidden = on; const mine = on ? null : el('board').querySelector('.new'); el('board').scrollTop = mine ? mine.offsetTop - 60 : 0; }   // keeps a new entry in sight
+function askInitials(on) { el('record').hidden = !on; el('board').hidden = el('again').hidden = on; el('say').hidden = on || !canSay || said; const mine = on ? null : el('board').querySelector('.new'); el('board').scrollTop = mine ? mine.offsetTop - 60 : 0; }   // keeps a new entry in sight
 el('initials').addEventListener('keydown', e => { if (e.repeat && e.key.length === 1) e.preventDefault(); });   // a walk key still held down is not a letter
 el('initials').addEventListener('input', e => { const v = e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 3); if (v !== e.target.value) e.target.value = v; el('save').disabled = v.length < 3; });
 el('record').addEventListener('submit', async e => {
   e.preventDefault(); const name = el('initials').value, g = game;
   if (!won || el('record').hidden || el('save').disabled || !/^[A-Z]{3}$/.test(name)) return;
-  el('save').disabled = true; el('save').textContent = 'Saving'; el('oops').hidden = true;
+  myName = name; el('save').disabled = true; el('save').textContent = 'Saving'; el('oops').hidden = true;
   let ok = true; try { await addRecord(name, score); } catch { ok = false; }
   el('save').textContent = 'Save'; if (g !== game) return;
   if (!ok) { el('save').disabled = false; el('oops').hidden = false; return; }
   if (ever) el('tally').textContent = "You're in the all-time top 10 too!";
   el('initials').blur(); showTop(); askInitials(false); play('powerup'); el('again').focus({preventScroll: true});
+});
+/* Feedback: offered on the end screen, kept in a table only the game's owner can read */
+function openTalk(on) {
+  el('talk').hidden = !on;
+  if (on) { el('sent').textContent = myName ? 'Includes your score and initials.' : 'Includes your score.'; el('words').focus({preventScroll: true}); } else document.activeElement?.blur();
+}
+el('say').addEventListener('click', () => openTalk(true));
+el('hush').addEventListener('click', () => openTalk(false));
+el('words').addEventListener('keydown', e => { if (e.repeat && e.key.length === 1 && !el('words').value) e.preventDefault(); });
+el('words').addEventListener('input', () => { el('send').disabled = !el('words').value.trim(); });
+el('comment').addEventListener('submit', async e => {
+  e.preventDefault(); const text = el('words').value.trim(), g = game; if (!text || el('send').disabled) return;
+  el('send').disabled = true; el('send').textContent = 'Sending';
+  let ok = true; try { await ask('/api/feedback', {method: 'POST', body: JSON.stringify({text, name: myName, score, star: won && !dead, storm: storm()})}); } catch { ok = false; }
+  el('send').textContent = 'Send';
+  if (!ok) { el('send').disabled = false; el('sent').textContent = "That didn't send. Try again in a minute."; return; }
+  el('words').value = ''; el('sent').textContent = 'Thank you!'; if (g === game) { said = true; el('say').hidden = true; }
+  setTimeout(() => { if (el('sent').textContent === 'Thank you!') openTalk(false); }, 1200);
 });
 /* The trophy button opens the board at any time and pauses the climb */
 function openBoard(on) {
@@ -1144,7 +1183,8 @@ function openBoard(on) {
 }
 el('trophy').addEventListener('click', () => { if (!el('tutorial').hidden) openTutorial(false); openBoard(el('scores').hidden); });
 el('close').addEventListener('click', () => openBoard(false));
-addEventListener('keydown', e => { if (e.key === 'Escape' && paused) { openBoard(false); openTutorial(false); } });
+addEventListener('keydown', e => { if (e.key === 'Escape' && !el('talk').hidden) openTalk(false);
+  if (e.key === 'Escape' && paused) { openBoard(false); openTutorial(false); } });
 function showResult(splat, delay) {
   const g = game, ready = loadTop();
   setTimeout(async () => {

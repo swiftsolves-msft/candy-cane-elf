@@ -2,7 +2,7 @@
   "name": "candy-cane-elf-scores",
   "version": "1.0.0",
   "private": true,
-  "main": "src/scores.js",
+  "main": "src/*.js",
   "engines": { "node": ">=22" },
   "dependencies": {
     "@azure/data-tables": "^13.3.2",

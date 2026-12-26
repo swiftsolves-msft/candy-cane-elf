@@ -9,9 +9,15 @@ LOCATION="${2:-eastus}"
 echo "Using subscription: $(az account show --query name -o tsv)"
 az group create --name "$GROUP" --location "$LOCATION" --output none
 
-echo "Creating the storage table and the scores API (a few minutes)..."
+# The private feedback link: keep the key already in Azure, or make one up the first time
+OLD="$(az functionapp list --resource-group "$GROUP" --query "[0].name" -o tsv 2>/dev/null || true)"
+KEY=""
+if [ -n "$OLD" ]; then KEY="$(az functionapp config appsettings list --resource-group "$GROUP" --name "$OLD" --query "[?name=='FEEDBACK_KEY'].value | [0]" -o tsv 2>/dev/null || true)"; fi
+if [ "${#KEY}" -lt 20 ]; then KEY="$(openssl rand -hex 20)"; fi
+
+echo "Creating the storage tables and the scores API (a few minutes)..."
 read -r NAME URL < <(az deployment group create --resource-group "$GROUP" --name candy-cane-elf \
-  --template-file infra/main.bicep --query "[properties.outputs.apiName.value, properties.outputs.apiUrl.value]" -o tsv | paste -sd' ' -) || true
+  --template-file infra/main.bicep --parameters feedbackKey="$KEY" --query "[properties.outputs.apiName.value, properties.outputs.apiUrl.value]" -o tsv | paste -sd' ' -) || true
 [ -n "${URL:-}" ] || { echo "The Azure deployment did not finish. See the message above."; exit 1; }
 
 echo "Uploading the code..."
@@ -26,7 +32,8 @@ done
 
 echo "Checking..."
 for try in $(seq 1 20); do
-  if curl -fsS --max-time 20 "$URL/api/scores" 2>/dev/null; then echo; echo; echo "It works. Your scores address is:"; echo "  $URL"; exit 0; fi
+  if curl -fsS --max-time 20 "$URL/api/scores" 2>/dev/null; then echo; echo; echo "It works. Your scores address is:"; echo "  $URL"
+    echo; echo "PRIVATE: read player feedback here. Bookmark it, and don't share it:"; echo "  $URL/api/feedback/$KEY"; exit 0; fi
   sleep 15
 done
 echo "Deployed, but it isn't answering yet. Try this address again in a few minutes: $URL/api/scores"; exit 1

@@ -45,7 +45,7 @@ function tooMany(request) {
 
 const reply = (status, jsonBody) => ({ status, jsonBody, headers: { 'Cache-Control': 'no-store' } });
 
-const both = async day => { const [top, all] = await Promise.all([readTop(day), readTop(ALL_TIME)]); return { size: SIZE, resets: RESETS, top, all }; };   // top = today's
+const both = async day => { const [top, all] = await Promise.all([readTop(day), readTop(ALL_TIME)]); return { size: SIZE, resets: RESETS, feedback: true, top, all }; };   // top = today's
 const makes = (list, score) => list.length < SIZE || score > list[SIZE - 1].score;
 
 async function getScores(request, context) {

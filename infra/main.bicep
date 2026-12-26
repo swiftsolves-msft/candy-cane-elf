@@ -4,6 +4,11 @@ param location string = resourceGroup().location
 @description('The only website whose pages may call the scores API from a browser')
 param siteOrigin string = 'https://swiftsolves-msft.github.io'
 
+@secure()
+@minLength(20)
+@description('Secret part of the private link for reading player feedback. deploy.sh makes it up and keeps it')
+param feedbackKey string
+
 var token = uniqueString(resourceGroup().id)
 var blobOwner = 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b'          // Storage Blob Data Owner
 var tableContributor = '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3'   // Storage Table Data Contributor
@@ -28,6 +33,7 @@ resource storage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   resource tables 'tableServices' = {
     name: 'default'
     resource scores 'tables' = { name: 'scores' }
+    resource feedback 'tables' = { name: 'feedback' }
   }
 }
 
@@ -53,6 +59,7 @@ resource api 'Microsoft.Web/sites@2024-04-01' = {
       appSettings: [
         { name: 'AzureWebJobsStorage__accountName', value: storage.name }
         { name: 'TABLE_URL', value: storage.properties.primaryEndpoints.table }
+        { name: 'FEEDBACK_KEY', value: feedbackKey }
       ]
     }
     functionAppConfig: {
