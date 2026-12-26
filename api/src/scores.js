@@ -4,7 +4,7 @@ const { TableClient } = require('@azure/data-tables');
 const { DefaultAzureCredential } = require('@azure/identity');
 const { randomUUID } = require('node:crypto');
 
-const SIZE = 10, MAX_SCORE = 20000;                      // a storm night can give about 10500; the rest is room for new collectibles
+const SIZE = 10, MAX_SCORE = 60000;                      // a storm night can give about 10500, and level 2 adds to it for as long as he survives
 // Two boards. Today's starts afresh at 7 AM Eastern (summer or winter); the all-time one never resets.
 // Nothing is deleted: each day has its own partition in the table, such as day-2026-12-26, and all-time has 'top'.
 const ALL_TIME = 'top', RESET_HOUR = 7, RESETS = '7 AM ET';

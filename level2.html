@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Candy cane elf: level 2</title>
+<meta name="description" content="A retro pixel-art Christmas climbing game. An elf in a green jacket and candy cane hat leaps off a burning wood pile and climbs up a smoky brick chimney by himself. The player presses left or right, by arrow key or on-screen button, to leap between walls, dodge falling bricks and flames, and catch parachuting presents for points. Cupcakes and turkeys drift toward him and candy canes tumble down, making him fatter and slower. Scrolling speeds up every 15 seconds, and a zigzagging alien ship visits long runs. Bells ring out three carols. In the style of a wall-jumping ninja climber.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#0b1438;color:#f4f7ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px 16px;overflow:hidden;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+canvas{display:block;width:min(100%,calc((100dvh - 100px)*2/3));aspect-ratio:2/3;border:4px solid #f4f7ff;border-radius:6px}
+nav{display:flex;gap:12px;align-items:center}
+#sound{width:52px;height:52px;background:#26357a;box-shadow:0 5px 0 #141d4a}
+#sound path:last-child{fill:none;stroke:#fff;stroke-width:2.2;stroke-linecap:round}
+button{width:112px;height:60px;border:0;border-radius:10px;background:#d8232f;box-shadow:0 5px 0 #8c1220;display:grid;place-items:center;cursor:pointer;touch-action:none;-webkit-touch-callout:none}
+button.on{transform:translateY(4px);box-shadow:0 1px 0 #8c1220}
+button:focus-visible{outline:3px solid #ffd23f;outline-offset:3px}
+svg{width:30px;fill:#fff;pointer-events:none}
+.hosted body{padding:6px 0;background:#17265c}
+.hosted nav{display:none}
+.hosted canvas{width:min(100%,calc((100vh - 12px)*2/3))}
+</style>
+</head>
+<body>
+<canvas id="game" width="640" height="960" role="img" aria-label="A Christmas elf climbing up inside a smoky brick chimney"></canvas>
+<nav>
+<button id="left" aria-label="Left wall"><svg viewBox="0 0 24 24"><path d="M17 3v18L4 12z"/></svg></button>
+<button id="sound" aria-label="Sound" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path id="waves" d="M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13"/></svg></button>
+<button id="right" aria-label="Right wall"><svg viewBox="0 0 24 24"><path d="M7 3v18l13-9z"/></svg></button>
+</nav>
+<script>
+{
+// Level 2 of Candy cane elf. Inside level 1's page (index.html) it takes the score, buttons, audio and
+// settings from there, through window.elfHost. Opened on its own, it is a complete little game.
+let host = null;
+try { if (window.parent !== window) host = window.parent.elfHost || null; } catch {}
+if (host) document.documentElement.classList.add('hosted');
+
+// The world is 160 x 240 "retro pixels", drawn at 4x so it stays crisp.
+const W = 160, H = 240, SCALE = 4;
+const WALL = 12;          // width of each side wall
+const FLOOR = 222;        // y of the ground the elf stands on
+const CLIMB = 70;         // starting climb (scroll) speed, retro pixels per second
+const SPEED_UP = 1.2;     // scroll speed is multiplied by this...
+const SPEED_EVERY = 15;   // ...each time this many seconds are survived
+const FLAME_UP = 1.1;     // flames rise this much faster at each of those steps
+const LEAP = 380;         // sideways speed when leaping between walls
+const GRAVITY = 1200;     // curve of the leap: higher makes a taller arc
+const FOLLOW = 32;        // height above the snow at which the camera starts following
+
+const ctx = document.getElementById('game').getContext('2d');
+ctx.scale(SCALE, SCALE);
+const box = (color, x, y, w, h) => { ctx.fillStyle = color; ctx.fillRect(x, y, w, h); };
+
+// ---------- Elf sprite: one letter per pixel ----------
+const COLORS = {
+  W:'#ffffff', w:'#cfdcf2',             // hat trim
+  S:'#ffd0a6', s:'#eda06f', C:'#ff9583', // skin, nose, cheeks
+  E:'#1b1b2b', M:'#a8323a',             // eyes, mouth
+  G:'#22a745', g:'#14702d',             // green jacket, sleeve shadow
+  K:'#0c0c10', B:'#ffd23f',             // black belt, buckle
+  P:'#b81f2c',                          // leggings
+  Y:'#ffd91a'                           // yellow shoes
+};                                      // H = candy cane stripes (see drawElf)
+const BODY = [
+  '............WW....',
+  '..........HHWW....',
+  '........HHHH......',
+  '.......HHHHH......',
+  '.......HHHHHH.....',
+  '......HHHHHHH.....',
+  '......HHHHHHHH....',
+  '.....HHHHHHHHH....',
+  '....WWWWWWWWWWW...',
+  '....wwwwwwwwww....',
+  '..S.SSSSSSSSSS.S..',
+  '..SSSSESSSSESSSS..',
+  '...SSCSSssSSCSS...',
+  '....SSSMMMMSSS....',
+  '.....SSSSSSSS.....',
+  '....GGGGGGGGGG....',
+  '...GGGGGGGGGGGG...',
+  '..GGGGGGGGGGGGGG..',
+  '..GGgGGGGGGGGgGG..',
+  '..GGgGGGGGGGGgGG..',
+  '..GGgKKKBBKKKgGG..',
+  '..SSgKKKBBKKKgSS..',
+  '....GGGGGGGGGG....',
+  '...GGGGGGGGGGGG...'
+];
+const STAND = [
+  '....PPP....PPP....',
+  '....PPP....PPP....',
+  'Y..YYYY....YYYY..Y',
+  'YYYYYYY....YYYYYYY'
+];
+// Climbing, seen from the side with the wall on his right (flipped for the left wall)
+const CLIMB_TOP = [
+  '....WW............',
+  '....WWHH..........',
+  '......HHHH........',
+  '......HHHHH.......',
+  '.....HHHHHH.......',
+  '.....HHHHHHH......',
+  '....HHHHHHHH......',
+  '....HHHHHHHHH.....',
+  '...WWWWWWWWWWW....',
+  '....wwwwwwwww.....',
+  '....SSSSSSSSS.....'
+];
+const CLIMB_MID = [
+  '...GGGGGggGGG.....',
+  '...KKKKKKKBBK.....',
+  '...KKKKKKKBBK.....',
+  '...GGGGGGGGGG.....'
+];
+const REACH = [...CLIMB_TOP,
+  '....SSsSSSESS...SS',
+  '....SSsSSCSSss..SS',
+  '.....SSSSSMMS.GGG.',
+  '......SSSSSSGGGG..',
+  '....GGGGGGGGGGG...',
+  '...GGGGGGGGGG.....',
+  '...GGGGGGGGGG.....',
+  '...GGGGgGGGGG.....',
+  ...CLIMB_MID,
+  '..GGGGGGGGGGG...Y.',
+  '....PPP.PPPPPPYYYY',
+  '....PPP..PPPPPYYYY',
+  '.....PPPP.......YY',
+  '......PPPPP.......',
+  '........PPPYYYY...',
+  '..........YYYYYY..'
+];
+const PULL = [...CLIMB_TOP,
+  '....SSsSSSESS.....',
+  '....SSsSSCSSss....',
+  '.....SSSSSMMS.....',
+  '......SSSSSS......',
+  '....GGGGGGGG......',
+  '...GGGGGGGGGGG..SS',
+  '...GGGGGGGGGGGGGSS',
+  '...GGGGgGGGGGGGG..',
+  ...CLIMB_MID,
+  '..GGGGGGGGGGG.....',
+  '....PPPPPPPP......',
+  '....PPPPPPPPP.....',
+  '......PPPPPPPP.Y..',
+  '..........PPPPYYYY',
+  '...........PPPYYYY',
+  '..............YYYY'
+];
+
+const ELF_W = 18;
+const PILE = 16;          // height of the wood pile the elf starts on
+const wallX = side => side < 0 ? WALL : W - WALL - ELF_W;
+// side: 0 = still on the ground, -1 = left wall, 1 = right wall. alt = height climbed.
+const elf = { x: (W - ELF_W) / 2, side: 0, alt: PILE, hop: 0, vy: 0, out: null, time: 0, bonus: 0, eaten: 0, nimble: 1, leap: 1 }; // hop = extra height while leaping
+
+function press(side) {
+  if (!elf.out && elf.side) leapTo(side);
+  else if (!elf.out && intro) intro.side = side; // changed his mind before the jump
+  else if (!elf.out) intro = { time: 0, side };
+  else if (!host && elf.out.time > 0.7) restart();
+}
+function leapTo(side) {
+  if (side === elf.side) return;
+  elf.side = side;
+  elf.leap = elf.nimble; // same arc, played slower the more he has eaten
+  const time = Math.abs(wallX(side) - elf.x) / (LEAP * elf.leap);
+  if (time) elf.vy = GRAVITY * elf.leap ** 2 * time / 2 - elf.hop / time; // lands exactly as he reaches the wall
+}
+const level = () => Math.floor(elf.time / SPEED_EVERY);
+const pace = () => SPEED_UP ** level();      // 1, 1.2, 1.44, ...
+const flamePace = () => FLAME_UP ** level(); // 1, 1.1, 1.21, ...
+const camera = () => Math.max(0, Math.round(elf.alt) - FOLLOW);
+
+// Belly: how much each sprite row widens, as a share of the pounds gained
+const BELLY = { 15: 0.4, 16: 0.7, 17: 0.9, 18: 1, 19: 1, 20: 1, 21: 1, 22: 1, 23: 0.8, 24: 0.5, 25: 0.35, 26: 0.2 };
+const MAX_BELLY = 10; // pixels, half in front and half behind; he keeps slowing down after this, but fits the chimney
+
+function drawElf(cam) {
+  const leaping = elf.side && elf.x !== wallX(elf.side);
+  const rows = !elf.side ? BODY.concat(STAND)
+    : leaping || Math.floor(elf.alt / 9) % 2 === 0 ? REACH : PULL;
+  const flip = elf.side < 0;
+  const x0 = Math.round(elf.x), y0 = FLOOR - Math.round(elf.alt) - hotFeet() - Math.round(elf.hop) + cam - rows.length;
+  const pounds = elf.side ? Math.min(MAX_BELLY, elf.eaten) : 0;
+  const wide = rows.map((row, y) => {
+    const share = BELLY[y] || 0;
+    // Front: the belly swells into the gap between him and the wall, pushing the buckle forward
+    const front = y < 24 ? Math.round(Math.ceil(pounds / 2) * share) : 0;
+    if (row.includes('BBK')) row = '...' + 'K'.repeat(7 + front) + 'BBK' + '.'.repeat(5 - front);
+    else row = [...row].map((p, x) => p === '.' && x > 12 && x <= 12 + front ? (y > 22 ? 'g' : 'G') : p).join('');
+    // Back: repeat a torso pixel to stretch the row away from the wall
+    const extra = Math.round(Math.floor(pounds / 2) * share), at = row.search(/[^.]/) + 2;
+    return { extra, row: row.slice(0, at) + row[at].repeat(extra) + row.slice(at) };
+  });
+  const pixels = (color, dx, dy) => wide.forEach(({ row, extra }, y) => {
+    for (let i = 0; i < row.length; i++) {
+      const p = row[i], x = i - extra;
+      if (p === '.') continue;
+      const c = color || (p === 'H' ? ((x + y) % 4 < 2 ? '#e0202e' : '#ffffff') : COLORS[p]);
+      box(c, x0 + dx + (flip ? ELF_W - 1 - x : x), y0 + dy + y, 1, 1);
+    }
+  });
+  ctx.save();
+  if (elf.out) { // tumbling: quarter turns keep the pixels crisp
+    const cx = x0 + 9, cy = y0 + 15;
+    ctx.translate(cx + Math.round(elf.out.x), cy + Math.round(elf.out.y));
+    ctx.rotate(Math.floor(elf.out.time * 7) * Math.PI / 2);
+    ctx.translate(-cx, -cy);
+  }
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) pixels('#3a1420', dx, dy); // dark outline
+  pixels(null, 0, 0);
+  ctx.restore();
+}
+
+// ---------- Hazards: falling bricks and rising flames ----------
+const BRICK = { every: [1.0, 2.2], speed: [95, 110], r: 6 };  // seconds between spawns, pixels per second, hit radius
+const FLAME = { every: [3.5, 7], speed: [40, 48], r: 4 };
+const rand = ([a, b]) => a + Math.random() * (b - a);
+let hazards = [], nextBrick = 1.2, nextFlame = 4, clock = 0;
+
+// Lanes: -1 left wall, 0 middle, 1 right wall. A lane is refused while another lane
+// is dangerous at the same moment, so there is always a way to dodge.
+function spawn(kind) {
+  const spec = kind === 'brick' ? BRICK : FLAME, down = kind === 'brick';
+  const speed = rand(spec.speed) * (down ? pace() : -flamePace()); // bricks keep up with the scrolling walls
+  const y = down ? -12 : H + 12;
+  const top = FLOOR - FOLLOW - 30 - spec.r, bottom = FLOOR - FOLLOW + spec.r;
+  const from = clock + ((down ? top : bottom) - y) / speed, to = clock + ((down ? bottom : top) - y) / speed;
+  const lanes = Math.random() < 0.2 ? [0, -1, 1] : Math.random() < 0.5 ? [-1, 1, 0] : [1, -1, 0];
+  const lane = lanes.find(l => !hazards.some(h => h.lane !== l && from < h.to + 0.4 && to > h.from - 0.4));
+  if (lane === undefined) return false;
+  const x = lane ? W / 2 + lane * (W / 2 - WALL - 10 - Math.random() * 5) : W / 2 + (Math.random() - 0.5) * 30;
+  hazards.push({ kind, lane, x, y, speed, from, to, r: spec.r, seed: Math.random() * 6, spin: (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 3) });
+  return true;
+}
+
+function updateHazards(dt) {
+  clock += dt;
+  if (elf.side && !elf.out) {
+    if ((nextBrick -= dt) <= 0) nextBrick = spawn('brick') ? rand(BRICK.every) : 0.25;
+    if ((nextFlame -= dt) <= 0) nextFlame = spawn('flame') ? rand(FLAME.every) : 0.25;
+  }
+  for (const h of hazards) h.y += h.speed * dt;
+  hazards = hazards.filter(h => h.y > -20 && h.y < H + 20);
+}
+
+const flameX = h => h.x + Math.sin(clock * 5 + h.seed) * 3;
+
+function hits(x, y, r) { // does a circle touch the elf?
+  // His hit box is a little smaller than his picture, so near misses count as misses.
+  const feet = FLOOR - elf.alt - elf.hop + camera();
+  const dx = x - Math.max(elf.x + 4, Math.min(elf.x + 14, x)), dy = y - Math.max(feet - 26, Math.min(feet - 2, y));
+  return dx * dx + dy * dy < r * r;
+}
+const touching = () => hazards.find(h => hits(h.kind === 'flame' ? flameX(h) : h.x, h.y, h.r));
+
+function restart() {
+  introRate = 1.6; // quicker on retries
+  Object.assign(elf, { x: (W - ELF_W) / 2, side: 0, alt: PILE, hop: 0, vy: 0, out: null, time: 0, bonus: 0, eaten: 0, nimble: 1, leap: 1 });
+  intro = null;
+  hazards = [];
+  gifts = [];
+  popups = [];
+  nextGift = 5;
+  foods = [];
+  nextFood = 8;
+  nextCane = 11;
+  ufo = null;
+  ufoAt = rand(UFO.when);
+  warning = 0;
+  nextBrick = 1.2;
+  nextFlame = 4;
+}
+
+function drawBrick(h) {
+  // Rotate in 24 steps and sample pixel by pixel, for a chunky retro spin
+  const a = Math.round((clock * h.spin + h.seed) * 24 / (Math.PI * 2)) * Math.PI * 2 / 24;
+  const c = Math.cos(a), s = Math.sin(a), px = Math.round(h.x), py = Math.round(h.y);
+  for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) {
+    const u = x * c + y * s, v = y * c - x * s;
+    if (Math.abs(u) > 8 || Math.abs(v) > 5) continue;
+    const edge = Math.abs(u) > 7 || Math.abs(v) > 4;
+    const chip = (Math.abs(u + 3) < 1.1 && Math.abs(v - 1) < 0.8) || (Math.abs(u - 4) < 0.8 && Math.abs(v + 1) < 0.8);
+    box(edge ? '#131418' : chip ? '#25262c' : v < -2.8 ? '#6a6d78' : '#42444d', px + x, py + y, 1, 1);
+  }
+}
+
+const FIRE = { R: '#e53a17', O: '#ff8a1c', Y: '#ffd23f', w: '#fff6c9' };
+const FLAME_BASE = ['RRROOOOORRR','RROOYYOOORR','RROYYYYYORR','RROYYwYYORR','RROYwwwYORR','.RROYwwYRR.','..RRRRRRR..'];
+const FLAMES = [
+  ['.....R.....','....RR.....','....RRR..R.','.R..RORR.R.','.RR.ROORRR.','.RRRROOORR.', ...FLAME_BASE],
+  ['......R....','......RR...','.R...RRR...','.R..RROR.R.','.RR.ROOR.R.','.RRRROORRR.', ...FLAME_BASE]
+];
+function drawFlame(h) {
+  const beat = Math.floor(clock * 9 + h.seed), rows = FLAMES[beat % 2], flip = beat % 4 > 1;
+  const x0 = Math.round(flameX(h)) - 5, y0 = Math.round(h.y) - 7;
+  const paint = (color, dx, dy) => rows.forEach((row, y) => {
+    const lean = Math.round(Math.sin(clock * 8 + h.seed + y * 0.4) * (12 - y) / 6); // the tip dances most
+    for (let x = 0; x < 11; x++) {
+      const p = row[flip ? 10 - x : x];
+      if (p !== '.') box(color || FIRE[p], x0 + x + lean + dx, y0 + y + dy, 1, 1);
+    }
+  });
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) paint('#6b1408', dx, dy);
+  paint(null, 0, 0);
+}
+
+// ---------- Parachuting presents ----------
+const GIFT = { every: [7, 13], speed: 80, r: 9, points: 250 };
+let gifts = [], popups = [], nextGift = 5;
+
+function updateGifts(dt) {
+  if (elf.side && !elf.out && (nextGift -= dt) <= 0) {
+    nextGift = rand(GIFT.every);
+    const lane = Math.floor(Math.random() * 3) - 1; // left wall, middle or right wall
+    gifts.push({ x: W / 2 + lane * 50 + (Math.random() - 0.5) * 8, y: -12, speed: GIFT.speed * pace(), seed: Math.random() * 6,
+      wrap: Math.random() < 0.5 ? 'red' : 'green', bow: Math.random() < 0.5 ? 'gold' : 'silver' });
+  }
+  for (const g of gifts) {
+    g.y += g.speed * dt;
+    if (elf.side && !elf.out && hits(giftX(g), g.y, GIFT.r)) {
+      g.taken = true;
+      elf.bonus += GIFT.points;
+      popups.push({ x: Math.max(32, Math.min(W - 32, giftX(g))), y: g.y - 14, time: 0, text: '+' + GIFT.points });
+    }
+  }
+  gifts = gifts.filter(g => !g.taken && g.y < H + 30);
+  for (const p of popups) { p.time += dt; p.y -= 25 * dt; }
+  popups = popups.filter(p => p.time < 1);
+}
+const giftX = g => g.x + Math.sin(clock * 2.5 + g.seed) * 5;
+
+const CHUTE = [
+  '.......WWWWWWW.......',
+  '....PPPWWWWWWWPPP....',
+  '..PPPPPWWWWWWWPPPPP..',
+  '.WPPPPPWWWWWWWPPPPPW.',
+  'WWWPPPPWWWWWWWPPPPWWW',
+  'WWWPPPPWWWWWWWPPPPWWW',
+  'WW.PPP..WWWWW..PPP.WW'
+];
+const PRESENT = [ // r, q = ribbon and bow; B, b, d = wrapping paper
+  '...rr...rr...',
+  '..rqqr.rqqr..',
+  '...rrrrrrr...',
+  'BBBBBrrrBBBBB',
+  'BBBBBrqrBBBBB',
+  '.bbbbrqrbbbb.',
+  '.bbbbrqrbbbb.',
+  '.rrrrrqrrrrr.',
+  '.bbbbrqrbbbb.',
+  '.bbbbrqrbbbb.',
+  '.dddddqddddd.'
+];
+const WRAPS = { red: { B: '#f0404a', b: '#cf2030', d: '#96121f' }, green: { B: '#3cc25a', b: '#1f9a3e', d: '#126428' } };
+const BOWS = { gold: { r: '#ffd23f', q: '#c98a10' }, silver: { r: '#eef2f8', q: '#98a3b5' } };
+
+function drawChute(x, top, seed, stripe) {
+  const drift = Math.round(Math.cos(clock * 2.5 + seed) * -2); // canopy trails behind the swing
+  for (const end of [-9, -4, 4, 9]) for (let i = 0; i < 8; i++)
+    box('#3a1420', x + Math.round((end + drift) * (8 - i) / 8), top - 7 + i, 1, 1);
+  blit(CHUTE, { W: '#ffffff', P: stripe }, x - 10 + drift, top - 14, '#1d2c5e');
+}
+function drawGift(g) {
+  const x = Math.round(giftX(g)), top = Math.round(g.y) - 6;
+  drawChute(x, top, g.seed, '#4aa3e8');
+  blit(PRESENT, { ...WRAPS[g.wrap], ...BOWS[g.bow] }, x - 6, top, '#3a1420');
+}
+
+// ---------- Parachuting food: drifts toward the elf ----------
+const FOOD = { every: [7, 12], speed: 80, r: 9, drift: 32, magnet: 85, near: 42 };
+// What each bite does: belly pixels gained, and how much slower the leap gets
+const BITES = { cupcake: { fat: 1, slow: 0.02 }, turkey: { fat: 1, slow: 0.02 }, cane: { fat: 2, slow: 0.04 } };
+const CANE = { every: [10, 18], speed: 95 }; // tumbles straight down, no parachute and no pull
+const TOO_FAT = 5, WARN_TIME = 4; // warn at every 5 belly pixels, for 4 seconds
+let foods = [], nextFood = 8, nextCane = 11, warning = 0;
+
+function updateFood(dt) {
+  warning = Math.max(0, warning - dt);
+  if (elf.side && !elf.out && (nextFood -= dt) <= 0) {
+    nextFood = rand(FOOD.every);
+    foods.push({ kind: Math.random() < 0.5 ? 'cupcake' : 'turkey', x: rand([32, W - 32]), y: -12, speed: FOOD.speed * pace(), seed: Math.random() * 6 });
+  }
+  if (elf.side && !elf.out && (nextCane -= dt) <= 0) {
+    nextCane = rand(CANE.every);
+    const lane = Math.floor(Math.random() * 3) - 1; // left wall, middle or right wall
+    foods.push({ kind: 'cane', x: W / 2 + lane * 53, y: -14, speed: CANE.speed * pace(), seed: Math.random() * 6, spin: (Math.random() < 0.5 ? -1 : 1) * rand([2.5, 4]) });
+  }
+  for (const f of foods) {
+    f.y += f.speed * dt;
+    if (!elf.side || elf.out) continue;
+    // Gentle sideways pull on the way down, then a strong one in every direction up close
+    const dx = elf.x + 9 - f.x, dy = FLOOR - elf.alt - elf.hop + camera() - 14 - f.y, far = Math.hypot(dx, dy) || 1;
+    if (f.kind !== 'cane' && dy > -10) f.x += Math.sign(dx) * Math.min(Math.abs(dx), FOOD.drift * dt);
+    if (f.kind !== 'cane' && far < FOOD.near) {
+      const pull = Math.min(far, FOOD.magnet * dt);
+      f.x += dx / far * pull;
+      f.y += dy / far * pull;
+    }
+    if (hits(f.x, f.y, FOOD.r)) {
+      f.eaten = true;
+      const bite = BITES[f.kind], before = Math.floor(elf.eaten / TOO_FAT);
+      elf.eaten += bite.fat;
+      elf.nimble *= 1 - bite.slow;
+      if (Math.floor(elf.eaten / TOO_FAT) > before) warning = WARN_TIME;
+      popups.push({ x: Math.max(36, Math.min(W - 36, f.x)), y: f.y - 14, time: 0, text: 'YUM!' });
+    }
+  }
+  foods = foods.filter(f => !f.eaten && f.y < H + 30);
+}
+
+const CUPCAKE = [
+  '......R......',
+  '......Y......',
+  '......c......',
+  '......C......',
+  '....ppppp....',
+  '..ppppspppp..',
+  '.ppspppppspp.',
+  '.PppppPppppP.',
+  '..wWwWwWwWw..',
+  '..wWwWwWwWw..',
+  '...WwWwWwW...',
+  '...WwWwWwW...'
+];
+const TURKEY = [
+  '......bbbb.......',
+  '....bbBBbbbb.....',
+  '...bBBbbbbbbb....',
+  '..bBbbbbbbbbbb.ww',
+  '..bbbbbbdddbbbbww',
+  '..bbbbbdbbbbbbw..',
+  '..dbbbbdbbbbbd...',
+  '...ddbbbddddd....',
+  'PPPPPPPPPPPPPPPPP',
+  '..ppppppppppppp..'
+];
+const CUPCAKE_COLORS = { R: '#ff7a1c', Y: '#ffe25a', c: '#ffffff', C: '#4aa3e8', p: '#ff7fbf', P: '#d94f97', s: '#fff27a', w: '#f3d9a4', W: '#c99a55' };
+const TURKEY_COLORS = { b: '#a85a24', B: '#e09a55', d: '#6e3512', w: '#fff3df', P: '#ffffff', p: '#b9c6da' };
+
+// Candy cane shape, as a color for each point: a shaft with a hook on top
+function caneAt(u, v) {
+  let along;
+  if (v > -4 && v <= 9 && Math.abs(u - 3.5) <= 1.6) along = v;                 // shaft
+  else if (v > -4 && v <= -1.5 && Math.abs(u + 3.5) <= 1.6) along = -15 - v - 4; // tip of the hook
+  else if (v <= -4 && Math.abs(Math.hypot(u, v + 4) - 3.5) <= 1.6) along = -4 - Math.atan2(-(v + 4), u) * 3.5;
+  else return null;
+  return ((Math.floor((along + u * 0.5) / 2.4) % 2) + 2) % 2 ? '#ffffff' : '#e0202e';
+}
+function drawCane(f) {
+  const a = Math.round((clock * f.spin + f.seed) * 24 / (Math.PI * 2)) * Math.PI * 2 / 24;
+  const c = Math.cos(a), s = Math.sin(a), px = Math.round(f.x), py = Math.round(f.y);
+  const at = (x, y) => caneAt(x * c + y * s, y * c - x * s);
+  for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) {
+    const color = at(x, y) || ((at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) && '#3a1420');
+    if (color) box(color, px + x, py + y, 1, 1);
+  }
+}
+
+function drawFood(f) {
+  if (f.kind === 'cane') return drawCane(f);
+  const x = Math.round(f.x), top = Math.round(f.y) - 6;
+  drawChute(x, top, f.seed, '#ff9a3d');
+  if (f.kind === 'cupcake') blit(CUPCAKE, CUPCAKE_COLORS, x - 6, top, '#3a1420');
+  else blit(TURKEY, TURKEY_COLORS, x - 8, top, '#3a1420');
+}
+
+// ---------- Alien ship: once per run, somewhere between 60 and 90 seconds in ----------
+const UFO = { when: [60, 90], rise: 62, zig: 1.5, r: 10, points: 750 }; // zig = seconds per left-right-left
+let ufo = null, ufoAt = rand(UFO.when);  // ufoAt = 0 once it has appeared
+
+function updateUfo(dt) {
+  if (ufoAt && elf.side && !elf.out && elf.time >= ufoAt) {
+    ufoAt = 0;
+    ufo = { x: W / 2, y: H + 14, time: Math.random() * UFO.zig, caught: false };
+  }
+  if (!ufo) return;
+  ufo.time += dt;
+  ufo.y -= UFO.rise * (ufo.caught ? 3 : 1) * dt; // zooms off once touched
+  const swing = Math.abs((ufo.time / UFO.zig) % 1 * 2 - 1) * 2 - 1; // straight zigzag from -1 to 1
+  ufo.x = W / 2 + swing * (W / 2 - WALL - 13);
+  if (!ufo.caught && elf.side && !elf.out && hits(ufo.x, ufo.y, UFO.r)) {
+    ufo.caught = true;
+    elf.bonus += UFO.points;
+    popups.push({ x: Math.max(32, Math.min(W - 32, ufo.x)), y: ufo.y - 14, time: 0, text: '+' + UFO.points });
+  }
+  if (ufo.y < -20) ufo = null;
+}
+
+const SHIP = [
+  '........ccccc........',
+  '......ccaaaaacc......',
+  '.....ccaeaaaeacc.....',
+  '.....cccaaaaaccc.....',
+  '...mmmmmmmmmmmmmmm...',
+  '.mMMMMMMMMMMMMMMMMMm.',
+  'mM1MMM2MMM1MMM2MMM1Mm',
+  '.ddddddddddddddddddd.',
+  '....ddddddddddddd....'
+];
+function drawUfo() {
+  const x = Math.round(ufo.x), y = Math.round(ufo.y), blink = Math.floor(clock * 4) % 2;
+  for (let i = 0; i < 3; i++) { // engine glow
+    const w = 9 - i * 3 + blink * 2;
+    box(['#e8fff0', '#8dffb0', '#3fe07a'][i], x - (w >> 1), y + 5 + i * 2, w, 2);
+  }
+  blit(SHIP, { c: '#bfefff', a: '#5fdc4a', e: '#101820', m: '#eef2f8', M: '#aab6c8', d: '#5d6a80',
+    1: blink ? '#ff4fd0' : '#ffe25a', 2: blink ? '#ffe25a' : '#ff4fd0' }, x - 10, y - 5, '#1b1b3a');
+}
+
+function drawWarning() {
+  if (!warning || elf.out) return;
+  const lit = Math.floor((WARN_TIME - warning) * 4) % 2 === 0; // two gentle flashes a second
+  box(lit ? '#ffd23f' : '#ffffff', WALL, 26, W - WALL * 2, 32);
+  box(lit ? '#c4162a' : '#ffd23f', WALL, 28, W - WALL * 2, 28);
+  ctx.font = '8px "Press Start 2P", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = lit ? '#ffffff' : '#5c0a16';
+  ctx.fillText("YOU'RE GOING", W / 2, 40);
+  ctx.fillText('TO GET STUCK!', W / 2, 52);
+}
+
+function drawPopups() {
+  ctx.font = '8px "Press Start 2P", monospace';
+  ctx.textAlign = 'center';
+  for (const p of popups) {
+    const x = Math.round(p.x), y = Math.round(p.y);
+    ctx.fillStyle = '#3a1420';
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [1, 1]]) ctx.fillText(p.text, x + dx, y + dy);
+    ctx.fillStyle = '#ffd23f';
+    ctx.fillText(p.text, x, y);
+  }
+}
+
+const POINTS = 10; // points per second survived
+const score = () => Math.floor(elf.time * POINTS) + elf.bonus;
+
+function drawScore() {
+  box('#ffffff', 3, 3, 87, 15);
+  box('#0b1438', 4, 4, 85, 13);
+  ctx.font = '7px "Press Start 2P", monospace';
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('SCORE', 8, 14);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffd23f';
+  ctx.fillText(String(score()).padStart(5, '0'), 86, 14);
+}
+
+function drawMessage() {
+  box('#ffffff', 18, 78, 124, 58);
+  box('#0b1438', 20, 80, 120, 54);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd23f';
+  ctx.font = '16px "Press Start 2P", monospace';
+  ctx.fillText('OUCH!', W / 2 + 1, 104);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '7px "Press Start 2P", monospace';
+  ctx.fillText('PRESS AN ARROW', W / 2, 117);
+  ctx.fillText('TO TRY AGAIN', W / 2, 128);
+}
+
+// ---------- Opening: the child lights the wood pile, then the elf jumps ----------
+const WALK = 0.7, LIT = 1.0, JUMP = 1.6; // seconds: reaches the wood, fire catches, elf leaps
+let intro = null, introRate = 1;         // intro = { time, side } once an arrow is pressed
+
+function updateIntro(dt) {
+  if (!intro) return;
+  intro.time += dt * introRate;
+  if (!elf.side && intro.time >= JUMP) leapTo(intro.side);
+}
+const hotFeet = () => intro && !elf.side && intro.time > LIT ? Math.round(Math.abs(Math.sin(intro.time * 22)) * 3) : 0;
+
+const LOG = ['..kkkkk..','.kbbbbbk.','kbtttttbk','kbtrrrtbk','kbtrtrtbk','kbtrrrtbk','kbtttttbk','.kbbbbbk.','..kkkkk..'];
+const LOG_COLORS = { k: '#3b1f12', b: '#7a4526', t: '#dca66a', r: '#b07840' };
+const CHILD_TOP = [ // faces left, in striped blue pajamas
+  '....hhhhhh....',
+  '...hhhhhhhh...',
+  '..hhhhhhhhhh..',
+  '..hSSSShhhhh..',
+  '..SSSSSSShhh..',
+  '..SeSSSSSshh..',
+  '.SSSSSSSsSh...',
+  '..SCSSSSSSS...',
+  '..SmmSSSSS....',
+  '...SSSSSS.....',
+  '....LLLLLL....',
+  '...LLLLLLLL...',
+  'SSllllllllll..',
+  '...LLLLLLLL...',
+  '...LLLLLLLL...',
+  '...llllllll...'
+];
+const CHILD_LEGS = [
+  ['...LLL.LLL....','...LLL.LLL....','..FFFF.FFFF...'],
+  ['....LLLL......','....LLLL......','...FFFFFF.....']
+];
+const CHILD_COLORS = { h: '#6b3a1c', S: '#ffd0a6', s: '#eda06f', C: '#ff9583', e: '#1b1b2b', m: '#a8323a', L: '#3a76d0', l: '#bcd8ff', F: '#ffffff' };
+
+function blit(rows, colors, x0, y0, outline) {
+  const paint = (c, dx, dy) => rows.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) if (row[x] !== '.') box(c || colors[row[x]], x0 + x + dx, y0 + y + dy, 1, 1);
+  });
+  if (outline) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) paint(outline, dx, dy);
+  paint(null, 0, 0);
+}
+
+function drawOpening(ground) {
+  const t = intro ? intro.time : 0, mid = W / 2;
+  // Fire first, so it rises from behind the logs
+  if (t > LIT) {
+    const grow = Math.min(1, (t - LIT) / 0.5);
+    [[20, 0], [10, 5], [0, 9], [-10, 5], [-20, 0]].forEach(([dx, up], i) => {
+      const mine = Math.max(0, Math.min(1, grow * 2 - i * 0.25)); // spreads from the child's side
+      if (mine) drawFlame({ x: mid + dx, y: ground - 4 - mine * (12 + up), seed: i * 1.7 });
+    });
+  }
+  for (let i = 0; i < 5; i++) blit(LOG, LOG_COLORS, mid - 22 + i * 9, ground - 9);
+  for (let i = 0; i < 4; i++) blit(LOG, LOG_COLORS, mid - 18 + i * 9, ground - 16);
+
+  // Child: waits on the right, walks over, touches the match to the wood, steps back and cheers
+  const back = Math.max(0, Math.min(1, (t - LIT - 0.1) / 0.4));
+  const x = Math.round(130 - 20 * Math.min(1, t / WALK) + 14 * back);
+  const walking = (t > 0 && t < WALK) || (back > 0 && back < 1);
+  const cheer = back === 1 ? Math.round(Math.abs(Math.sin(t * 9)) * 4) : 0;
+  const y = ground - 19 - cheer;
+  blit(CHILD_TOP.concat(CHILD_LEGS[walking && Math.floor(t * 10) % 2 ? 1 : 0]), CHILD_COLORS, x, y, '#3a1420');
+  if (t < LIT + 0.1) { // the lit match, lowered when he reaches the wood
+    const drop = t > WALK ? 1 : -1;
+    for (let i = 0; i < 5; i++) box('#5a3417', x - 1 - i, y + 12 + Math.round(i * 0.7) * drop, 1, 1);
+    const fx = x - 6, fy = y + 12 + 3 * drop, f = Math.floor(clock * 10) % 2;
+    box('#e53a17', fx - 1, fy - 3, 3, 4);
+    box('#e53a17', fx + (f ? 0 : -1), fy - 5, 1, 2);
+    box('#ffd23f', fx, fy - 2, 1, 3);
+  }
+}
+
+// ---------- Scene ----------
+const BACK_SPEED = 0.6;   // back wall scrolls slower than the side walls, so it looks further away
+
+function drawBack(cam) {
+  box('#a97a76', WALL, 0, W - WALL * 2, H); // mortar
+  const scroll = Math.floor(cam * BACK_SPEED) % 16;
+  for (let y = scroll - 16, r = 0; y < H; y += 8, r++) {
+    for (let x = r % 2 ? -8 : 0; x < W; x += 16) {
+      box('#c4958d', x, y, 15, 7);
+      box('#d0a49b', x, y, 15, 1);
+    }
+  }
+  for (const [w, a] of [[8, 0.1], [4, 0.14]]) { // shade beside the side walls
+    box(`rgba(50,12,24,${a})`, WALL, 0, w, H);
+    box(`rgba(50,12,24,${a})`, W - WALL - w, 0, w, H);
+  }
+}
+
+// Each puff: x, starting offset, rising speed (pixels per second), size
+const SMOKE = [[34,0,46,7],[78,60,38,9],[118,130,50,6],[52,165,42,8],[100,215,35,10],[132,40,55,5],[66,260,52,6],[90,110,44,7]];
+const LOBES = [[0,0,1],[-0.9,0.35,0.7],[0.95,0.25,0.75],[-0.35,-0.8,0.65],[0.5,-0.7,0.55]];
+
+function drawSmoke(t) {
+  const span = H + 60;
+  SMOKE.forEach(([x, off, speed, size], i) => {
+    const up = (off + t * speed) % span, age = up / span; // 0 at the bottom, 1 at the top
+    const s = size * (0.6 + age);
+    const cx = x + Math.sin(t * 0.9 + i * 2 + age * 5) * 7, cy = H + 24 - up;
+    ctx.fillStyle = `rgba(250,246,248,${0.5 * (1 - age * 0.75)})`;
+    ctx.beginPath();
+    for (const [lx, ly, lr] of LOBES) {
+      const rad = Math.round(s * lr), px = Math.round(cx + lx * s), py = Math.round(cy + ly * s);
+      for (let y = -rad; y <= rad; y++) {
+        const half = Math.round(Math.sqrt(rad * rad - y * y));
+        ctx.rect(px - half, py + y, half * 2 + 1, 1);
+      }
+    }
+    ctx.fill();
+  });
+}
+
+function drawWall(x, cam) {
+  box('#5e1a20', x, 0, WALL, H); // mortar
+  for (let y = cam % 12 - 12, r = 0; y < H; y += 6, r++) {
+    const parts = r % 2 ? [[0, 5], [6, 6]] : [[0, 11]];
+    for (const [bx, bw] of parts) {
+      box('#b23a3a', x + bx, y, bw, 5);
+      box('#d25a50', x + bx, y, bw, 1);
+    }
+  }
+}
+
+function draw(t) {
+  const cam = camera();
+  drawBack(cam);
+  drawSmoke(t);
+  const ground = FLOOR + cam;
+  if (ground < H) {
+    box('#e9f1ff', 0, ground, W, H - ground);
+    box('#ffffff', 0, ground, W, 1);
+  }
+  if (ground - 45 < H) drawOpening(ground);
+  drawWall(0, cam);
+  drawWall(W - WALL, cam);
+  drawWarning(); // behind the hazards, so it never hides one
+  hazards.forEach(h => h.kind === 'brick' ? drawBrick(h) : drawFlame(h));
+  gifts.forEach(drawGift);
+  foods.forEach(drawFood);
+  if (ufo) drawUfo();
+  drawElf(cam);
+  drawPopups();
+  if (!host) drawScore(); // level 1's page shows the total
+  if (!host && elf.out && elf.out.time > 0.7) drawMessage();
+}
+
+// ---------- Sound ----------
+const OUCH = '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KCo2S2N1gYubqKmlqLO0qJeHd2ZYTUlKUFlha3iEj5igp66wraaai35xY1VSWWFgXWVzfoaSpLjJz8u9oXpfTTosNmKKkY6gr7OprrjQ3uTdxZFVQTgsI0+v3NTIwKxxOyMcIjBHUVVLT15wbHSfytXHtqWIYUU2MzhJXW13f4uZnpydp6+rn5KHeGpeV1NUWmFnbnaCjZadpayxsq2kloV1aFtPS1ZhY19mdoOMmKq+ztTQwaF2VkY2KCxViJmRoLK5sbO90OHn5dKkWj0zKxw1ldvf0cu9kEgmGBojNkVPTEhTZmtlhLrW08W5p4NZPDAvOEdYaHSAj5ucmqGusquhmIx9bV9WUlJVWWBocXuFjZWcoqWnp6SckIJ0a2RcVVdja2pqc3+KlaOwvMXHvqaDYU9HPTRBbZKZkp6prqmwucnY3trBk1hDOzQoQ5bR1MfCtpBTMSIlLj9LVVVUXWprZn6syMa9tqyRbE4+O0BJVWJve4iSlJKYpKmln5uViXttY11bWlxfZGx0fISMlp6kqKqppqCWh3dqYl5ZU1djbGxrdIKQnq26w8nIvKB3VUVBOzVBbZaflJynrq20v83c4uDImlpAODImN4bP2s3Iv6JgNSEfJzZDTlRTW2dsYG6bwsjCv7uqhl5FOjo/RlJhb36MkpGTn6mppKKgmIt8bmVfWldYW2Bmb3iAiJCXnaGjo6Cclo6CdWpkYmFeXmVvcnJ3go6aqLO5u7uznXxdTElJRkhjipyVkJqhpKi0vszU2MmodE1FQTc0X6rPx7+6sIRTNCktN0VNWl1iaXJqZnyit7e1t7ShgWJOSEdHTFhmcn+JjY2TnKGgnp6clot/dW1mYV1dX2NobnV9h5CXnqOmqKahmpKIfG9kX19eXFxjbHFzeoaUo7K9v726sJdyVEVGSUdLZIuclI2YnqWsu8TQ2NzNqnVMREA3MVqn0snAvLSLVjMmKDE+RlZdZWt1bWZ1mrO1tLm7rZBsVElFQUJMW2p4hY2QlZ6jo6GhoZyShnpxaWFbWFlcYWdud4GJkZedoKOjn5mSi4J4bmdkZGNhYWZtcnZ/jJmns7m2sayehGZUTlNWVlx3j5GHho6Unam2vsnQz7yYa1RPTEFBcq7Ct7Kuo3xTNy8zPUZQX2lyeH51cH6Zpqenra+ljHFeVU9JSFBea3mFjZKYnqCenJualY2Ee3RtZmBeXmBkanF5goyVnKKlp6ahmpKLgnhuZmNhYF1cYGdtdICPna26v7qyq56GaFJNU1pZXG6Ij4d/ho2YprjCytPWzKt/WVBMRjxVk8HBtrGulWZALSwyPENTY3F4gYB1c4eepKOnsLGjiW5eVUxDQ0xaaHaDjZWdoqOhn56clo6Ee3RsZF5bW11gZm12gIiQlpueoKCdmJGLhH11bmlmZWRiYmZtdHyIlJ+qtLaupJyRfWdZVl5kZWdzhImCe4GHk6Cxub/HysClgWBYVlJHWYiytqupp5dzUTs4PERJVGVzfIKEe3iBkpiYm6SppJJ+b2ZcUUtPWWNteIONlJqcnJybmZaQioN9d3BqZWNjZGZrcHd/h4+Wm5+goJ+blY6Gf3hxamViYWFhYmZueIOQm6WvuLiuoJWLeWRXVF1naWlxgYaBeX6FkaK0vsLJzMWqhGBXVVJGU4GuuK2qqZ56VTo1Nz5CTF9wfYSJgn2AjpWUlp+op5uIeG5kVUpJUFpibXmGkZmdnp+fnpqVj4iCfHRtaGRiYmNmanF4f4aMkZaZmpqZlpKMhoB6dW9rZ2VlZWZpb3iCjpifpqywqZyQiH9xZF9ia3FwcHZ/f3p3foWTo7G3ur/Atpt7Y19eWlFiiKiso6GglnhaRUFDSEpUY3N+hoqFgYSNj46Pl5+fl4p/eG9hVlNXXWJqdH+KkpaZmpuamJSPioaAenRva2lnZ2hrb3R6gIeOk5ibnJyal5ONhn95dG9qZWNiY2VobXaBjpmhp6ywrqKTiIF4a2FgZ3BzcG92e3l0dn6Jmqy5u7/CwLCScmFgX1hSbJKsqKKfn5BxU0A/QUVGUmN1gYmMiIaKkJCNj5efnpaKgXtxYVVSVVldY297h5CVmZyenpuYk46Jg312cGxpZ2VmaGxxdnyCiI2RlJaXlpSRjomEfnl0cGxpZmZnam1yeYKNl56ipKemnpGFf3pxaGZqcXZ1c3R5eXd2fIORobC0tbi5sZp/aGRkYllhgJ+mnZubl4BlTkdIS0tQX299hIuKiIiNjouKj5aal46GgXtvYlpaXF5hZ3J9ho2SlpqbmpiVkY2Ig313c29samlqa25yd3yCiI6SlpmampiVkYyGf3lzbmpnZGJiZWpvdX6JlqCmqKmrqZ2NgXt1bWVjaHF2c3Fyd3Z1dX2Glqm4vby/v7ief2ZhYl9WXHyeraOfn56IaU1CQURERlNleIGJiomJjY+Mio6XnZ2WjomEeWhbV1dXV1xlcX2GjZOZnZ6dm5mVkYyGf3l0b2toZmZnam1yeH2DiIyQk5WWlpWSjoqFgHt2cW5raWhnZ2pvdnyCi5WepKSjoqGZi353dG9pZmhvdnh2dHd6enp9hY2drLe1tLW0qI1zYmNjYVpmhaGlnp2fnIVqU0tLTElLWGh2fYSFhoeLi4iIjJSZmpWQjoqAcWVgX11aXGNsdXyDiZCVl5eYl5aTkIuHgn14dHBta2pqa25xdXl+g4iNkZWXmJiXlZGNiIJ9eHNua2hmZmdoam51fYSMlJ2mqqmloZ6Wh3hubGpmY2VsdHl4dnd7fH6BiZCfsb29uLi3rZJzXFldXVVZe5+tpKOlp5V4WUpJSERBS1tsdH2Bg4SIioiGipKanZuXlpSMfW5lYV1XVFhgaHB3f4iQlZeZmpual5SQjIeCfHdybmtpaGhqbG9zeH2ChoqOkZOUlZSSkI2JhIB7d3NwbWppaWpsbnF2foaMkpifpaainJeTinxxbGxraGhrcnl8enh5fX6BhY2UorC4tbCvraGHbl1fYmFaY4Gfpp+eoqOReF5TUVBLR1FfbXN7f4GDh4iFhIePlZiXlZWVj4N2bmplXlpbYWdtcnmBiY6Qk5WXl5aUko+Lh4J9eXVxb21sbGxucHR3e4CEiY2RlJaXl5aUkY2JhH95dHBtamhmZmdqbXF1fIaPlZuhp6qpopqUjoN1amZoaGdnbHN6e3l2eHt/g4qSmqy6wLq1s7CggWZXXGBdVGSGpamhoaamkXNXT01KQkBKWmlweX6DhoqKhoWIkJWYmJeZmpSHeXJtZVtWVltgZWpyfIWLj5OXmpuamJaUkIyHgXx3c29raWlpamxvcnd8gISIjI+Sk5SUlJKPi4eDfnp1cW9samlpamxvc3d9hY6VmZ2hpaSelo+Kg3huamxubm1vdHl7eXZ1eXuBho6UobC5t6+sq6ONdGFhZmZfYHmVo5yZm6GXgGZXVVNORktWZm51fIKGiYuIhYWKjpGSkpOVlY6DenVwZ19cXGBkZ2x0fYSJjZGVl5eXlpSSj4uHgn15dXJubGtrbG1wc3d7f4SIjZGUlpeYl5WSjoqFgHt2cW1raGdmZmdqb3N4f4iSmp+ipaioo5mPiYN5bmdoa2xtbnF1enp3dHV5f4eOlp6vvMG4sa+snoFnWmFmY1hlhKGlm5qhpJJ2W1NRTUQ/R1ZkbHR7g4iNjYmGiI2QkpOTlpmXj4R8d29lXFhZW15hZnB6goeNkpeam5qamJaTj4qFgHt2cm5raWhpamxvc3h8gICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIB9foyPiXR+j5B/b4uVjoV7lKKTgI6XoIqIg5GUjHqKlXp7gJOBfHqHh42Bf4x/l4iFjo6JiI2Ji397mZVvaYucjWRtmp2JY2yYn5V1cY2jf3GhlndylKGWe3mMm5CTfX6XlJKDiJeCiZCDioaFgJ2Gfol9hJyNeIegiISVjpeWkYmtcIiem455hJGZfWiHnYtsZY+XdHyAdoCFgHiJfJJ6dI6MiF+Jl51eY6uMbYyBjYpqeZGicF+SqZdzcZqnl4WFkZeek4mPjpSehm2dpHJ8jpGKeXeAlZR4Y42Wknpxl5yIenmfnYRxgKeceHWUqYJ1kJaPfo+SmJZ6hpubk31/pI2AjI6QeYGPkXF3kYKIjnF9i4dzjo11fHiAjoJ0fop7enCHmXpXlZ57g3yDf5iUdIaffYKKl5teg6OefoJ1o593i4iVq49pl7WMipmVl4CMs4xyhZSPlnl+ZpSVfHlvcah+cX6GaIameGeAj4+PjmqOjIp9iptnbpijY3p9fqZ/fW99pJ54e5uZZqeAqaZ7b4S0loVZiqNdr4V5gFKujYyCimtqv459jH+2cZKJkKmPf4aBo3qJb3CZc4qIh3B+iJeLko2FoH2fh6iMaK6An3pwi6KLXluiY3ucbXqNm2B/rYqifqCZcZ+Mk5GQljSkzl5ogp+Ta4V5molhjX2ahoKMlJB6iZ+ehGW9knR8iKKKeW6jd5eSj3iJoGyZlZlrjZqkj3F3q5uCrYh6lKiQe5excHK6ipplhoKTnmuNi02HrpB1bXWVk5aGY2i0lJSMe124qWWknVKHo4yAi2RrlpqJZ4hxarGGd31zar+lbWyDnrKQhohvgbmogY5lc8GMf3qAgMCoVnpxncigTluVfLSMaX9qYKDLbnSFq4+Gi3+2mHmdhoanlYiji3lvp69rYomMpmSBe3itgn9zfpyNe4qauGxbk52Cnn5ogYFes59ecmBzuYRifYF3c42fgHd2l9GOdWhvysFrdnWaoJSCi3V/mIOJmXVuqaWBf3SZpo+Ehm51uICciFh7lamEX4yfe5CRfWyVpId2jHmIrpCTkndymqaEi4Nmg6uZdHCQj46TZHuBg5uKfJeTVYWzlotpnK5gb5eogJaHUYueg317hpJ6jYZ1lYiQk36IjZ23dm+LiKuqZ32NgnaolIBeW7unmm5tfJ+snJhoba2CnY9yppd/cJCef3CGc5eDdICmr150kIWnk1uNg4yDf5WkhX2Ei398nIN3pn5pg6emZ5iMi5aNfW+mrXCMfXSimmGEgn98nIJxh2uYuIRkapSui4mQiHOEo46clnyGfpiklIJ6hHGjpYKJbXCRwJB0an+clKKBa553fqqggVCYlJCGe49/fYp5orRga5ijdZWeY5aPdqGAf5Zyp5KNVoikiJxmepZ8r4VnnZiJiJx+b4OjfIGxa26bi3mDg5eObYqbjouHf5agm3Zvm5iXpJ1OjquLm555Yoqzs31bfa2Tq3JnhqSLjY52apOflXt7i36Snod5kpKImn+RlYV1i4WUlnKEcJCccIaJiGaEl6SZZ25wmbaUfZFzZbC1go6OZIa4iXqKeoWNj3uRgXSPkYCKfI2efYickImDjZCRkIh/iJV5jIiIeYKXhIuBepKgiGiHm5edd4KSko+imIKBgJGXj4h9k4aFo4RyhoeRpoxpdoaMqpxpeIaBlKB+g36IlY2NgHqNmZB1hoxzkZuPgHuAjpWLi4KXjHqHm4F0rJeBc4KbjZWDhpmEhYyCmZaNf4mKfIOJlIuAe4WCjY+Om31wep2thXZukKGQiXeNhYKgk3KDgn2NlH17iH2IiYqcinuAnKCVjXqGjYuIjo9yeoGQi4yAaXmZjZJ/e4WPkpuJhIaIhpiYkXx/hYWaloyIh3+AjqCZenp6ipuIhoaAh42TgoaVgJCdjYl4j4qUlnuMjYqEgpWThYGJloV2iJGPiHh0mqKBd5WFkpCKjo6GjJKRiX92kJ2PjX1+joKDloh+h2uCmYlxgY+GgICToXJ9l4qQjX6BipeVhIF7eZSlkHB5h4iTmnl9hYiPjI5/h4OUnouOhXuIl5OOkHx4hJSUhoN3goiPkImAdoeSjYyBf4aGiIKPiIJ/i4p6iYiAfomNgIp/iYyFj4mMj4SJko+IgoqCi5GKf3uAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='; // spoken "Ouch!": a WAV file (8-bit, 16 kHz) in base64
+let audio = null, ouch = null, soundOn = true;
+try { soundOn = localStorage.getItem('elf-sound') !== 'off'; } catch {}
+
+// Unpack the voice by hand, at the device's own rate, so it doesn't rely on the browser's WAV support
+function readVoice() {
+  const bytes = atob(OUCH).slice(44), n = Math.floor(bytes.length * audio.sampleRate / 16000);
+  const buffer = audio.createBuffer(1, n, audio.sampleRate), d = buffer.getChannelData(0);
+  const sample = i => (bytes.charCodeAt(Math.min(bytes.length - 1, i)) - 128) / 128;
+  for (let i = 0; i < n; i++) {
+    const p = i * 16000 / audio.sampleRate, k = Math.floor(p);
+    d[i] = sample(k) + (sample(k + 1) - sample(k)) * (p - k);
+  }
+  return buffer;
+}
+
+// Browsers only allow sound after a tap or key press, so set it up on the first one
+const wantSound = () => host ? host.soundOn : soundOn;
+const wantMusic = () => host ? host.musicOn : soundOn;
+const speaker = () => host ? host.mixer : audio.destination;
+function wakeAudio() {
+  if (host) { // share the page's audio, which is already unlocked; it can be replaced, so check each time
+    if (!host.audio || host.audio === audio) return;
+    audio = host.audio;
+    ouch = readVoice();
+    castBells();
+    player.notes = null;
+    player.start = 0;
+    return;
+  }
+  try {
+    if (!audio) {
+      // iPhone: treat the game like a music or video app, so the silent switch doesn't mute it
+      if (navigator.audioSession) navigator.audioSession.type = 'playback';
+      audio = new (window.AudioContext || window.webkitAudioContext)();
+      ouch = readVoice();
+      castBells();
+      const blip = audio.createBufferSource(); // a silent blip played inside the tap unlocks older iPhones
+      blip.buffer = audio.createBuffer(1, 1, audio.sampleRate);
+      blip.connect(audio.destination);
+      blip.start(0);
+    }
+    if (audio.state !== 'running') audio.resume()?.catch?.(() => {});
+  } catch {}
+}
+if (!host) for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, wakeAudio, true);
+
+function fade(volume, at, seconds) { // a volume knob that drops to silence
+  const g = audio.createGain();
+  g.gain.setValueAtTime(volume, at);
+  g.gain.exponentialRampToValueAtTime(0.001, at + seconds);
+  g.connect(speaker());
+  return g;
+}
+function noise(type, from, to, volume, at, seconds) {
+  const n = Math.ceil(audio.sampleRate * seconds), buffer = audio.createBuffer(1, n, audio.sampleRate), d = buffer.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = audio.createBufferSource(), f = audio.createBiquadFilter();
+  src.buffer = buffer;
+  f.type = type;
+  f.frequency.setValueAtTime(from, at);
+  f.frequency.exponentialRampToValueAtTime(to, at + seconds);
+  src.connect(f).connect(fade(volume, at, seconds));
+  src.start(at);
+}
+function playHit(kind) {
+  if (host) wakeAudio();
+  if (!wantSound() || !audio) return;
+  if (!host && audio.state !== 'running') audio.resume()?.catch?.(() => {});
+  const now = audio.currentTime;
+  if (kind === 'brick') { // clonk: a falling square tone and a crumble of grit
+    const o = audio.createOscillator();
+    o.type = 'square';
+    o.frequency.setValueAtTime(220, now);
+    o.frequency.exponentialRampToValueAtTime(50, now + 0.14);
+    o.connect(fade(0.15, now, 0.16));
+    o.start(now);
+    o.stop(now + 0.16);
+    noise('lowpass', 1800, 300, 0.3, now, 0.15);
+  } else { // sizzle
+    noise('highpass', 2500, 6000, 0.12, now, 0.4);
+  }
+  sayOuch(now + 0.12); // just after the bang, so the word isn't covered
+}
+function sayOuch(at) {
+  const v = audio.createBufferSource();
+  v.buffer = ouch;
+  v.connect(speaker());
+  v.start(at);
+}
+
+// ---------- Music: three carols on ringing bells (all long in the public domain) ----------
+// tune = note and length in beats; chords = one per half bar (Hark, Bethlehem) or per bar (Manger)
+const SONGS = [
+  { name: 'Hark! The Herald Angels Sing', bpm: 116, span: 2, pickup: 0,
+    tune: `D4 1 G4 1 G4 1.5 F#4 .5 G4 1 B4 1 B4 1 A4 1  D5 1 D5 1 D5 1.5 C5 .5 B4 1 A4 1 B4 2
+      D4 1 G4 1 G4 1.5 F#4 .5 G4 1 B4 1 B4 1 A4 1  D5 1 A4 1 A4 1.5 G4 .5 F#4 1 E4 1 D4 2
+      D5 1 D5 1 D5 1 G4 1 C5 1 B4 1 B4 1 A4 1  D5 1 D5 1 D5 1 G4 1 C5 1 B4 1 B4 1 A4 1
+      E5 1 E5 1 E5 1 D5 1 C5 1 B4 1 C5 2  A4 1 B4 .5 C5 .5 D5 1.5 G4 .5 G4 1 A4 1 B4 2
+      E5 1 E5 1 E5 1 D5 1 C5 1 B4 1 C5 2  A4 1 B4 .5 C5 .5 D5 1.5 G4 .5 G4 1 A4 1 G4 2`,
+    chords: 'G G G D  G G G G  G G G D  D A D D  G G Am D  G G Am D  C C Am Am  D G D G  C C Am Am  D G D G' },
+  { name: 'O Little Town of Bethlehem', bpm: 96, span: 2, pickup: 1,
+    tune: `A4 1 A4 1 A4 1 G#4 1 A4 1 C5 1 Bb4 1 D4 1 G4 1 F4 1 E4 .5 F4 .5 G4 1 C4 1 A4 3
+      A4 1 A4 1 A4 1 D5 1 C5 1 C5 1 Bb4 1 D4 1 G4 1 F4 1 E4 .5 F4 .5 A4 1 G4 1 F4 3
+      A4 1 A4 1 A4 1 G4 1 F4 1 E4 2 E4 1 E4 1 D4 1 E4 1 F4 1 G4 1 A4 3
+      A4 1 A4 1 A4 1 G#4 1 A4 1 C5 1 Bb4 1 D4 1 D5 1 C5 1 F4 1 A4 1.5 G4 .5 F4 3`,
+    chords: 'F F F Gm F C F F  F Dm F Gm F C F F  F Dm A A Dm Gm F F  F F F Gm F C F F' },
+  { name: 'Away in a Manger', bpm: 104, span: 3, pickup: 1,
+    tune: `C5 1 C5 1.5 Bb4 .5 A4 1 A4 1.5 G4 .5 F4 1 F4 1 E4 1 D4 1 C4 2
+      C4 1 C4 1.5 D4 .5 C4 1 C4 1 G4 1 E4 1 D4 1 C4 1 F4 1 A4 2
+      C5 1 C5 1.5 Bb4 .5 A4 1 A4 1.5 G4 .5 F4 1 F4 1 E4 1 D4 1 C4 2
+      C4 1 Bb4 1.5 A4 .5 G4 1 A4 1.5 G4 .5 F4 1 G4 1 D4 1 E4 1 F4 2`,
+    chords: 'F F Bb F C C F F F F Bb F C F C F' }
+];
+const MUSIC_VOLUME = 0.32;
+const STEPS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const pitch = n => STEPS[n[0]] + (n[1] === '#' ? 1 : n[1] === 'b' ? -1 : 0) + 12 * (+n.at(-1) + 1); // MIDI number
+
+// Every bell stroke of a song, as { beat, midi, loud } or { beat, jingle, loud }
+function arrange(song) {
+  const out = [], words = song.tune.trim().split(/\s+/);
+  let beat = 0;
+  for (let i = 0; i < words.length; i += 2) {
+    const m = pitch(words[i]);
+    out.push({ beat, midi: m + 12, loud: 0.62 }, { beat, midi: m, loud: 0.22 }); // tune, doubled an octave below
+    beat += +words[i + 1];
+  }
+  song.beats = beat;
+  song.chords.split(/\s+/).forEach((c, i) => {
+    const at = song.pickup + i * song.span, root = 48 + (pitch(c.replace('m', '') + '4') - 60 + 5) % 12 - 5; // keep it near C3
+    const tones = [root + 12 + (c.endsWith('m') ? 3 : 4), root + 19];
+    out.push({ beat: at, midi: root + 12, loud: 0.3 });
+    for (let b = 1; b < song.span; b++) for (const midi of tones) out.push({ beat: at + b, midi, loud: 0.13 });
+  });
+  for (let b = 0; b < beat; b++) out.push({ beat: b, jingle: true, loud: (b - song.pickup) % (song.span === 3 ? 3 : 2) ? 0.1 : 0.2 });
+  return out.filter(n => n.beat < beat).sort((a, b) => a.beat - b.beat);
+}
+
+let bell = null, jingle = null, musicBus = null;
+function castBells() { // make one bell and one sleigh bell sound, then replay them at different pitches
+  const rate = audio.sampleRate, make = (seconds, f) => {
+    const n = Math.ceil(rate * seconds), b = audio.createBuffer(1, n, rate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = f(i / rate) * Math.min(1, (n - i) / (rate * 0.05));
+    return b;
+  };
+  const partials = [[1, 0.6, 1.6], [2, 0.18, 2.6], [3, 0.2, 3.6], [4.2, 0.1, 6], [6.3, 0.07, 10]]; // pitch, loudness, fade speed
+  bell = make(2.6, t => Math.min(1, t * 700) * partials.reduce((sum, [p, a, k]) => sum + a * Math.sin(2 * Math.PI * 523.25 * p * t) * Math.exp(-k * t), 0));
+  jingle = make(0.22, t => [5200, 6350, 7430, 8810].reduce((sum, f) => sum + Math.sin(2 * Math.PI * f * t), 0) * 0.2 * Math.exp(-22 * t) * (0.6 + 0.4 * Math.sin(2 * Math.PI * 38 * t)));
+  musicBus = audio.createGain();
+  musicBus.gain.value = wantMusic() ? MUSIC_VOLUME : 0;
+  musicBus.connect(speaker());
+}
+function strike(n, at) {
+  const src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = n.jingle ? jingle : bell;
+  src.playbackRate.value = n.jingle ? 1 : 2 ** ((n.midi - 72) / 12);
+  g.gain.value = n.loud;
+  src.connect(g).connect(musicBus);
+  src.start(at);
+}
+
+const player = { song: 0, notes: null, next: 0, start: 0 };
+function playMusic() { // called often; books the next half second of notes
+  if (host) {
+    wakeAudio();
+    if (musicBus) musicBus.gain.setTargetAtTime(wantMusic() ? MUSIC_VOLUME : 0, audio.currentTime, 0.03);
+  }
+  if (!audio || !musicBus || audio.state !== 'running') return;
+  const now = audio.currentTime;
+  if (!player.notes) {
+    player.notes = arrange(SONGS[player.song]);
+    player.next = 0;
+    player.start = Math.max(now + 0.15, player.start);
+  }
+  const song = SONGS[player.song], beat = 60 / song.bpm;
+  while (player.next < player.notes.length) {
+    const n = player.notes[player.next], at = player.start + n.beat * beat;
+    if (at > now + 0.5) return;
+    if (at > now - 0.05) strike(n, Math.max(now, at));
+    player.next++;
+  }
+  player.start += (song.beats + 3) * beat; // a short breath, then the next carol
+  player.song = (player.song + 1) % SONGS.length;
+  player.notes = null;
+}
+setInterval(playMusic, 100);
+document.addEventListener('visibilitychange', () => { // no music from a hidden page
+  if (audio && !host) (document.hidden ? audio.suspend() : audio.resume())?.catch?.(() => {});
+});
+
+const soundButton = document.getElementById('sound');
+function showSound() {
+  soundButton.setAttribute('aria-pressed', soundOn);
+  document.getElementById('waves').setAttribute('d', soundOn ? 'M16.5 8.5a5 5 0 0 1 0 7M19 5.5a9 9 0 0 1 0 13' : 'M16.5 9.5l5 5M21.5 9.5l-5 5');
+}
+function toggleSound() {
+  soundOn = !soundOn;
+  try { localStorage.setItem('elf-sound', soundOn ? 'on' : 'off'); } catch {}
+  showSound();
+  if (musicBus) musicBus.gain.setTargetAtTime(soundOn ? MUSIC_VOLUME : 0, audio.currentTime, 0.03);
+  if (soundOn) { wakeAudio(); if (audio) sayOuch(audio.currentTime + 0.05); } // lets the player hear it's working
+}
+soundButton.addEventListener('click', toggleSound);
+addEventListener('keydown', e => { if (!host && e.code === 'KeyM' && !e.repeat) toggleSound(); });
+showSound();
+
+// ---------- Input ----------
+const KEYS = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
+addEventListener('keydown', e => { const side = KEYS[e.code]; if (side) { if (!e.repeat) press(side); e.preventDefault(); } });
+for (const [id, side] of [['left', -1], ['right', 1]]) {
+  const b = document.getElementById(id);
+  b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); press(side); b.classList.add('on'); });
+  b.addEventListener('click', () => { if (!b.classList.contains('on')) press(side); }); // Enter or Space
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'])
+    b.addEventListener(t, () => setTimeout(() => b.classList.remove('on'), 60));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+}
+
+// ---------- Game loop ----------
+function update(dt) {
+  updateHazards(dt);
+  updateIntro(dt);
+  updateGifts(dt);
+  updateFood(dt);
+  updateUfo(dt);
+  if (elf.out) { // knocked off the wall: pop up, then tumble down
+    const o = elf.out;
+    o.time += dt;
+    o.vy += 520 * dt;
+    o.x += o.vx * dt;
+    o.y += o.vy * dt;
+    return;
+  }
+  if (!elf.side) return;
+  elf.time += dt; // survival clock, runs only while climbing
+  elf.alt += CLIMB * pace() * dt;
+  const goal = wallX(elf.side), step = LEAP * elf.leap * dt, g = GRAVITY * elf.leap ** 2, gap = goal - elf.x;
+  if (Math.abs(gap) <= step) {
+    elf.x = goal;
+    elf.hop = elf.vy = 0;
+  } else {
+    elf.x += Math.sign(gap) * step;
+    elf.hop = Math.max(0, elf.hop + elf.vy * dt - g * dt * dt / 2);
+    elf.vy -= g * dt;
+  }
+  const hit = touching();
+  if (hit) playHit(hit.kind);
+  if (hit) elf.out = { time: 0, x: 0, y: 0, vx: elf.x < W / 2 - 9 ? 45 : -45, vy: -150 };
+}
+
+let told = -1, over = false;
+function report() { // keeps level 1's page up to date
+  if (score() !== told) host.points(told = score());
+  if (elf.out && elf.out.time > 1.1 && !over) { over = true; host.end(); }
+}
+
+let last = 0;
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+  if (!host || !host.paused) {
+    update(dt);
+    if (host) report();
+    draw(now / 1000);
+  }
+  requestAnimationFrame(frame);
+}
+function start(saved) {
+  if (saved && Number.isFinite(saved.alt) && saved.side) Object.assign(elf, { x: saved.x, side: saved.side, alt: saved.alt, time: saved.time || 0, bonus: saved.bonus || 0, eaten: saved.eaten || 0, nimble: saved.nimble || 1 });
+  if (saved && Number.isFinite(saved.ufoAt)) ufoAt = saved.ufoAt;
+  document.fonts?.load('8px "Press Start 2P"').catch(() => {});
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+if (host) host.ready({
+  press,
+  quit() { if (musicBus) musicBus.disconnect(); }
+});
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ ...elf, ufoAt }));
+if (hot?.ready) hot.ready(start); else start(hot?.data);
+}
+</script>
+</body>
+</html>
