@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Candy cane elf</title>
-<meta name="description" content="A retro pixel-art climbing game with a Christmas elf. The player walks and jumps up small, randomly placed candy-striped platforms, from a snowy village into the night sky, collecting teddy bears, footballs, cocoa mugs and pumpkin pie on the way to a gold star 8 to 12 screens up. Bears and footballs score points, pie and cocoa make the elf fatter and weaken his jump, and a long fall or the 120-second countdown ends the game. Reindeer graze below and Santa crosses a giant moon at the top. The star leads to a Bonus Round, a leap from wall to wall up a smoky chimney, and the score carries over. Every play builds a new random climb. Keyboard or touch. Vertical platformer, holiday game.">
+<meta name="description" content="A retro pixel-art climbing game with a Christmas elf. The player walks and jumps up small, randomly placed candy-striped platforms, from a snowy village into the night sky, collecting teddy bears, footballs, baseball sets, cocoa mugs and pumpkin pie on the way to a gold star 8 to 12 screens up. Bears, footballs and baseball sets score points, pie and cocoa make the elf fatter and weaken his jump, and a long fall or the 120-second countdown ends the game. Reindeer graze below and Santa crosses a giant moon at the top. The star leads to a Bonus Round, a leap from wall to wall up a smoky chimney, and the score carries over. Every play builds a new random climb. Keyboard or touch. Vertical platformer, holiday game.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
 <style>
@@ -58,6 +58,8 @@ main #learn{width:auto;height:52px;padding:0 26px;background:#ffd23e;color:#3d26
 #bad li{width:20%}
 #tutorial #gym{display:flex;align-items:center;justify-content:center;gap:12px}
 #tutorial #gym canvas{margin:0}
+#tutorial .both{display:flex;align-items:flex-end;justify-content:center;gap:3px}
+#tutorial .both canvas{margin:0 0 1px}
 #tutorial canvas{position:static;display:block;width:auto;height:36px;margin:0 auto 1px}
 main #shut,main #hush{position:absolute;top:8px;right:8px;width:44px;height:44px;background:#fff;color:#a3152a;box-shadow:none;touch-action:manipulation}
 #storm small{font-size:14px;font-weight:500;color:#c9d3ee}
@@ -341,6 +343,13 @@ const SOUNDS = {
     });
     rush(ac, out, t, .5, 2400, 2300, .12, 'bandpass', 4);
   },
+  crack(ac, out, t) {                                   // wooden bat meets ball: a snap, the ring of the wood, and an echo off the stands
+    const rate = ac.sampleRate, b = ac.createBuffer(1, Math.ceil(rate * .5), rate), d = b.getChannelData(0);
+    const hit = (at, loud) => { for (let i = 0, n = Math.floor(at * rate); n + i < d.length; i++) { const s = i / rate;
+      d[n + i] += loud * ((Math.random() * 2 - 1) * (Math.exp(-s / .004) + .25 * Math.exp(-s / .022)) + [[430, .5, .03], [1180, .6, .02], [2350, .35, .011]].reduce((v, [hz, a, fade]) => v + a * Math.sin(2 * Math.PI * hz * s) * Math.exp(-s / fade), 0)); } };
+    hit(0, .75); hit(.13, .1); hit(.24, .05);
+    const n = ac.createBufferSource(); n.buffer = b; n.connect(out); n.start(t);
+  },
   squeeze(ac, out, t) {                                 // squeaky toy: squeeze in, let go
     tone(ac, out, t, .13, 620, 1500, .3, 'triangle'); tone(ac, out, t, .13, 1240, 3000, .05, 'sawtooth');
     tone(ac, out, t + .15, .2, 1350, 560, .3, 'triangle'); tone(ac, out, t + .15, .2, 2700, 1120, .05, 'sawtooth');
@@ -590,7 +599,7 @@ function drawHerd(t, top) {
 const layer = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 /* ---------- Toys to collect ---------- */
-const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a', V:'#9a5be0', v:'#6f37b4', Y:'#ffd23e', s:'#dfe9ff', p:'#c47a35', h:'#d8553a', H:'#a53a26', x:'#ff3fb4', z:'#3fe070', N:'#f3d9a4', a:'#a6ecff', O:'#d99a12'};
+const TOY_COLORS = {b:'#b9743a', l:'#f0c791', E:'#2b1a2e', r:'#e0213b', o:'#9c4f26', d:'#6e3216', w:'#ffffff', c:'#6b3a22', m:'#3f9be8', n:'#2468b0', P:'#f58d2a', q:'#c9621a', t:'#efc07a', u:'#b0743a', k:'#2a2c33', K:'#08080b', G:'#8d93a1', D:'#5a5f6b', C:'#dda05c', S:'#b3743a', V:'#9a5be0', v:'#6f37b4', Y:'#ffd23e', s:'#dfe9ff', p:'#c47a35', h:'#d8553a', H:'#a53a26', x:'#ff3fb4', z:'#3fe070', N:'#f3d9a4', a:'#a6ecff', O:'#d99a12', B:'#3b1a0c'};
 const TOYS = [
   {name: 'teddy bears', sound: 'squeeze', points: 100, art: ['.bb.....bb.','bbbbbbbbbbb','.bbbbbbbbb.','.bbEbbbEbb.','.bblllllbb.','.bbllEllbb.','..brrrrrb..','.bbblllbbb.','bbblllllbbb','.bbblllbbb.','.lbb...bbl.']},
   {name: 'footballs', sound: 'whistle', points: 50, art: ['....ooooo....','..ooooooooo..','.owoowowoowo.','oowowwwwwowoo','dowoowowoowod','.dwooooooowd.','..ddooooodd..','....ddddd....']},
@@ -611,10 +620,12 @@ const TOYS = [
   {name: 'gold present', sound: 'powerup', points: 400, art: ['..rr.rrr.rr..','...rrrrrrr...','YYYYYrrrYYYYY','YYYYYrrrYYYYY','OOOOOrrrOOOOO','.YYYYrrrYYYY.','.YYYYrrrYYYY.','.rrrrrrrrrrr.','.YYYYrrrYYYY.','.OOOOrrrOOOO.']},
   // the aliens' revenge: drops the moment their ship is caught, and behaves just like the pretzel
   {name: 'pizza', sound: 'munch', treat: 3, slow: .02, art: ['......zzzwwwzzz......','...zzzzzwwwwwzzzzz...','..wzzzzzwwwwwzzzzzw..','.wwzzzzzwwwwwzzzzzww.','.wwzzzzzwwwwwzzzzzww.','.ww..zz..www..zz..ww.','..s......s.s......s..','...s.....s.s.....s...','....s....s.s....s....','.....s...s.s...s.....','........uuuuu........','......uutttttuu......','.....uttYYqYYttu.....','....utYrYYqYYrYtu....','...utYrrrYqYrrrYtu...','...utqYrYYqYYrYqtu...','..utYYqqYYqYYqqYYtu..','..utYrYYqqqqqYYrYtu..','..utrrrYYYqYYYrrrtu..','..utYrYYqqqqqYYrYtu..','..utYYqqYYqYYqqYYtu..','...utqYrYYqYYrYqtu...','...utYrrrYqYrrrYtu...','....utYrYYqYYrYtu....','.....uttYYqYYttu.....','......uutttttuu......','........uuuuu........']},
-  {name: 'pinball prize', sound: 'jackpot', points: 275, treat: 1, art: ['Y']}
+  {name: 'pinball prize', sound: 'jackpot', points: 275, treat: 1, art: ['Y']},
+  // a ball in a mitt, with a bat: takes the place of every second football
+  {name: 'baseball sets', sound: 'crack', points: 50, art: ['.................lll','................llCC','................llCC','...cc.cc........llCC','.ccccBccBcc....llCC.','.ccBccBccBcc...llCC.','.ccBccBccBcc...llCC.','.ccBcwwwwBcc..llCC..','.ccBrwwwwrcc..lCC...','cccwwrwwrwwc..lC....','cccwwrwwrwwc.lCC....','cccwwrwwrwwc.lC.....','cccwwrwwrwscclC.....','.cccrwwwwrcccC......','.ccccwsssccclC......','..ccccccccc.uu......','...BBBBBBB.uuuu.....']}
 ];
 const BIKE = {edge: '#c3c9d6', art: ['................GGG.....','...............G.k......','................kk......','................kk......','....kkkkkk......kk......','.....kkkk.......kk......','.......G.......kk.......','.......G.......kk.......','.......GrrrrrrrrDDDD....','.......Gr.....rDD..DD...','......rrr....rDD....DD..','......rr.r..r.D......D..','.....rr...rr..D......D..','.....rr...rr..D......D..','....rr........D......D..','....rr........DD....DD..','...rr..........DD..DD...','...rr...........DDDD....','..kkkkkkkkkkkkkkkkkkkk..']};
-const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9, SHIP = 10, GOLD = 11, PIZZA = 12, PRIZE = 13;
+const CONSOLE = 4, COOKIE = 5, GIFT = 6, PRETZEL = 7, HOTDOG = 8, GUITAR = 9, SHIP = 10, GOLD = 11, PIZZA = 12, PRIZE = 13, FOOTBALL = 1, BASEBALL = 14;
 for (const toy of [...TOYS, BIKE]) {
   const a = toy.art, w = a[0].length, c = toy.img = document.createElement('canvas'); c.width = w + 2; c.height = a.length + 2;
   const g = c.getContext('2d'), on = (x, y) => a[y] && a[y][x] && a[y][x] !== '.';
@@ -650,7 +661,9 @@ const TOYS_PER_SCREEN = 3;
 function placeToys(seed, screens, goalY, list) {
   const r = random(seed ^ 0x5bd1e995), n = screens * TOYS_PER_SCREEN, slice = goalY / n, kinds = [];
   while (kinds.length < n) { const bag = [0, 1, 2, 3]; while (bag.length) kinds.push(bag.splice(Math.floor(r() * bag.length), 1)[0]); }
+  let swap = random(seed ^ 0x2e5bba11)() < .5;           // footballs and baseball sets take turns; chance picks which comes first
   return kinds.slice(0, n).map((kind, i) => {
+    if (kind === FOOTBALL) { if (swap) kind = BASEBALL; swap = !swap; }
     const a = r(), b = r(), treat = TOYS[kind].treat;
     let spots = list.filter(p => !p.goal && !p.ledge && p.y <= slice * i && p.y > slice * (i + 1));
     if (treat && spots.some(p => p.w >= 28)) spots = spots.filter(p => p.w >= 28);   // treats sit at one end of a roomy platform, so they can be dodged
@@ -1540,7 +1553,8 @@ function picture(img, name, points) {
   c.setAttribute('role', 'img'); c.setAttribute('aria-label', name); c.style.height = Math.min(46, img.height * 2) + 'px'; li.append(c); if (points) li.append(String(points)); return li;
 }
 const toyPicture = (kind, scored) => picture(TOYS[kind].img, TOYS[kind].name, scored && TOYS[kind].points);
-el('good').append(toyPicture(1, true), toyPicture(0, true), toyPicture(CONSOLE, true), picture(PINBALL, 'pinball machine', TOYS[PRIZE].points),
+const balls = toyPicture(FOOTBALL, true), both = document.createElement('div'); both.className = 'both'; both.append(balls.firstChild, toyPicture(BASEBALL).firstChild); balls.prepend(both);   // both are worth the same
+el('good').append(balls, toyPicture(0, true), toyPicture(CONSOLE, true), picture(PINBALL, 'pinball machine', TOYS[PRIZE].points),
   toyPicture(GIFT, true), picture(REX[0][0], 'T-rex', TOYS[GOLD].points), toyPicture(GUITAR, true), toyPicture(SHIP, true));
 el('bad').append(...[3, 2, COOKIE, PRETZEL, HOTDOG].map(k => toyPicture(k)));
 el('gym').prepend(picture(BIKE.img, 'exercise bike').firstChild);
