@@ -191,11 +191,14 @@ footer{flex:none;display:flex;gap:12px;align-items:center;max-width:720px;width:
 button{height:64px;width:76px;border:0;border-radius:10px;background:#fff;color:#a3152a;font:700 20px Numbers,"Pixelify Sans",monospace;box-shadow:0 5px 0 #5f0a18;cursor:pointer;touch-action:none;display:grid;place-items:center}
 button.on{transform:translateY(4px);box-shadow:0 1px 0 #5f0a18}
 button:focus-visible{outline:3px solid #ffd23e;outline-offset:3px}
-/* Level 2: only left and right, one under each thumb */
+/* Bonus Round: only left and right, one under each thumb */
 .two footer button{width:min(38%,150px)}
 .two #right{margin-left:auto}
 .two #jump,.two footer p{display:none}
 .two #timer{visibility:hidden}
+/* Level 2, the space station, brings its own D-pad and A and B, so it gets the whole space below the header */
+.three nav,.three footer{display:none}
+.three #timer{visibility:hidden}
 #jump{width:112px;margin-left:auto;background:#ffd23e;color:#3d2600}
 footer p{margin:0;flex:1;text-align:center;font-size:16px}
 @media(max-width:560px){footer p{display:none}}
@@ -505,7 +508,7 @@ const MUSIC_VOLUME = .3;                              // under the sound effects
 const songVolume = () => MUSIC_VOLUME * (SONGS[songNo].name === 'Sleigh bells' ? 2.6 : 1);
 let musicOn = true, songNo = -1, bus = null, songStart = 0, nextNote = 0;
 try { musicOn = localStorage.getItem('elf-music') !== 'off'; songNo = parseInt(localStorage.getItem('elf-song') ?? -1, 10); if (!(songNo >= -1)) songNo = -1; } catch {}
-let two = null;                                         // level 2 while it is on screen: {frame, api, base, points, done}
+let two = null;                                         // the round after the climb while it is on screen: {frame, api, base, points, done, space}; space = it is Level 2, not the chimney
 const samples = new WeakMap();
 function bellSamples(ac) {                              // one bell and one jingle, worked out once and replayed at every pitch
   if (samples.has(ac)) return samples.get(ac);
@@ -532,7 +535,7 @@ function nextSong() {
   try { localStorage.setItem('elf-song', songNo); } catch {}
 }
 function playMusic() {                                  // queues the notes due in the next moment
-  if (two || !musicOn || !audio || audio.state !== 'running' || songNo < 0) return;
+  if ((two && !two.space) || !musicOn || !audio || audio.state !== 'running' || songNo < 0) return;
   const s = SONGS[songNo], beat = 60 / s.bpm, now = audio.currentTime;
   if (!bus) { bus = audio.createGain(); bus.gain.value = songVolume(); bus.connect(mixer); songStart = now + .15; nextNote = 0; }
   for (;;) {
@@ -1253,44 +1256,68 @@ function showResult(splat, delay) {
   }, delay);
 }
 function showEnd(title, tally) {                        // the game is over: initials if it's a record, and the board
-  el('result').textContent = title; el('final').textContent = `Score ${score}`; el('tally').textContent = tally;
+  el('result').textContent = title; el('final').textContent = `Score ${score}`; el('final').hidden = false; el('tally').textContent = tally;
   el('again').textContent = 'Play again';
   fresh = null; ever = false; showTop(); el('oops').hidden = true;
   const record = isRecord(score); askInitials(record); el('initials').value = ''; el('save').disabled = true;
   el('win').className = 'high'; el('win').hidden = false;   // up high, a phone keyboard can't cover the box
   el(record ? 'initials' : 'again').focus({preventScroll: true});
 }
-/* ---------- Level 2: the chimney, in level2.html. It starts from the star, and its points add to level 1's ---------- */
-let offered = false;                                    // offered = the end-screen button leads to level 2
+/* ---------- After the climb: the Bonus Round in the chimney (level2.html), then Level 2, the space station (gravity.html).
+   Each runs in a frame, and its points add to the score so far ---------- */
+let offered = false;                                    // offered = the end-screen button leads to the Bonus Round
 function offerTwo() {
   offered = true;
-  el('result').textContent = 'You reached the star!'; el('final').textContent = `Score ${score}`;
+  el('result').textContent = 'You reached the star!'; el('final').hidden = false; el('final').textContent = `Score ${score}`;
   el('tally').textContent = `${medal ? `${medal.name} race medal +${medal.points * boost()}. ` : ''}Time bonus +${timeLeft * POINTS_PER_SECOND * boost()}. Your score carries on into the Bonus Round: tap left or right to leap to that wall.`;
   el('record').hidden = el('board').hidden = el('say').hidden = true; el('again').hidden = false; el('again').textContent = 'Start Bonus Round';
   el('win').className = ''; el('win').hidden = false; el('again').focus({preventScroll: true});
 }
-function startTwo() {
-  offered = false; el('win').hidden = true; letGo(); stopSong();
-  const frame = document.createElement('iframe'); frame.id = 'two'; frame.title = 'Bonus Round: the chimney'; frame.src = 'level2.html';
-  const mine = two = {frame, api: null, base: bonus, points: 0, done: false};
-  window.elfHost = {                                    // what level 2 can see and do
+function openRound(file, title, space, end) {
+  letGo(); stopSong();
+  const frame = document.createElement('iframe'); frame.id = 'two'; frame.title = title; frame.src = file;
+  const mine = two = {frame, api: null, base: bonus, points: 0, done: false, space};
+  window.elfHost = {                                    // what the round can see and do
     get paused() { return paused || document.hidden; }, get soundOn() { return soundOn; }, get musicOn() { return musicOn; },
     get audio() { return audio; }, get mixer() { return mixer; },
+    play(name) { if (two === mine && Object.hasOwn(SOUNDS, name)) play(name); },
     ready(api) { if (two === mine) mine.api = api; },
     points(n) { if (two === mine && !mine.done) { mine.points = n; bonus = mine.base + n; showToys(); } },
-    end() { if (two === mine) endTwo(`Star climb: ${score - mine.points}. Bonus Round: ${mine.points}.`); }
+    end(how) { if (two === mine && !mine.done) end(how); }
   };
-  frame.addEventListener('load', () => { if (two === mine && !mine.api) endTwo("The Bonus Round didn't load, but your score still counts."); });
-  document.body.classList.add('two'); el('advisory').before(frame); loadTop();
+  frame.addEventListener('load', () => { if (two === mine && !mine.api) end('missing'); });
+  document.body.classList.add(space ? 'three' : 'two'); el('advisory').before(frame);
 }
-async function endTwo(tally) {
-  if (two.done) return;
+function startTwo() {
+  offered = false; el('win').hidden = true;
+  openRound('level2.html', 'Bonus Round: the chimney', false, startThree);
+}
+// The hit that ends the Bonus Round leads straight to Level 2. Its star ends the game and opens the leaderboard; a laser just ends it
+function startThree() {
+  const chimney = two.points, climb = score - chimney;
+  closeTwo();
+  openRound('gravity.html', 'Level 2: the space station', true, how => {
+    if (how === 'zap') return endZap();
+    const sum = `Star climb: ${climb}. Bonus Round: ${chimney}.`;
+    if (how === 'missing') endTwo('What a climb!', `${sum} Level 2 didn't load, but your score still counts.`);
+    else endTwo('You got the star!', `${sum} Level 2: ${two.points}.`);
+  });
+  loadTop();
+}
+async function endTwo(title, tally) {
   const g = game; two.done = true; letGo(); tellGame();
   await Promise.race([loadTop(), new Promise(go => setTimeout(go, 2500))]);
-  if (g === game) showEnd('What a climb!', tally);
+  if (g !== game) return;
+  showEnd(title, tally); if (!isRecord(score)) el('board').hidden = true;   // the board comes up for a score that makes it
+}
+function endZap() {
+  two.done = true; letGo(); tellGame();
+  el('result').textContent = 'Shocking….. Game\u00a0Over'; el('tally').textContent = ''; el('final').hidden = true;
+  el('record').hidden = el('board').hidden = el('say').hidden = true; el('again').hidden = false; el('again').textContent = 'Play again';
+  el('win').className = ''; el('win').hidden = false; el('again').focus({preventScroll: true});
 }
 function closeTwo() {
-  offered = false; document.body.classList.remove('two'); if (!two) return;
+  offered = false; document.body.classList.remove('two', 'three'); if (!two) return;
   try { two.api?.quit(); } catch {}
   two.frame.remove(); two = null; window.elfHost = null;
 }
@@ -1527,17 +1554,19 @@ function draw(t) {
 
 /* ---------- Input ---------- */
 const map = {ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right', ArrowUp:'jump', KeyW:'jump', Space:'jump'};
-const press = (a, on) => { el(a).classList.toggle('on', on); if (two) { if (on && !two.done && !paused && a !== 'jump') two.api?.press(a === 'left' ? -1 : 1); return; } if (a === 'jump') { if (on) jumpAsked = performance.now() + 120; } else keys[a] = on; };
+const press = (a, on) => { el(a).classList.toggle('on', on); if (two?.space) { if (!on || playing()) two.api?.key(a === 'jump' ? 'a' : a, on); return; } if (two) { if (on && !two.done && !paused && a !== 'jump') two.api?.press(a === 'left' ? -1 : 1); return; } if (a === 'jump') { if (on) jumpAsked = performance.now() + 120; } else keys[a] = on; };
 const codeOf = e => e.code || {13: 'Enter', 32: 'Space', 37: 'ArrowLeft', 38: 'ArrowUp', 39: 'ArrowRight', 40: 'ArrowDown'}[e.keyCode];   // some TV remotes leave the code out
-addEventListener('keydown', e => { const a = map[codeOf(e)]; if (!a || (won && !(two && !two.done)) || paused) return; e.preventDefault(); if (!e.repeat) press(a, true); });
-addEventListener('keyup', e => { const a = map[codeOf(e)]; if (a) { if (!won) e.preventDefault(); press(a, false); } });
+// Level 2 has more controls, so it says what each key does there
+const spaceKey = (e, on) => { const k = two.api?.code(codeOf(e)); if (!k || (on && (!playing() || e.metaKey || e.ctrlKey || e.altKey))) return; if (on) e.preventDefault(); if (!e.repeat) two.api.key(k, on); };
+addEventListener('keydown', e => { if (two?.space) return spaceKey(e, true); const a = map[codeOf(e)]; if (!a || (won && !(two && !two.done)) || paused) return; e.preventDefault(); if (!e.repeat) press(a, true); });
+addEventListener('keyup', e => { if (two?.space) return spaceKey(e, false); const a = map[codeOf(e)]; if (a) { if (!won) e.preventDefault(); press(a, false); } });
 ['left', 'right', 'jump'].forEach(a => {
   const b = el(a);
   b.addEventListener('pointerdown', e => { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} press(a, true); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => b.addEventListener(n, () => press(a, false)));
   b.addEventListener('contextmenu', e => e.preventDefault());
 });
-function letGo() { ['left', 'right', 'jump'].forEach(a => press(a, false)); }
+function letGo() { ['left', 'right', 'jump'].forEach(a => press(a, false)); two?.api?.release?.(); }
 addEventListener('blur', letGo);
 document.addEventListener('visibilitychange', letGo);
 // Storm switch: only offered until his first move, and it starts a fresh climb in the chosen weather
@@ -1675,7 +1704,11 @@ function pollPad() {                                    // once a frame: browser
   if (padUsed && spelling() && !el('initials').value && !tooSoon()) setInitials('A');
   const live = playing() && !p;
   for (const a of ['left', 'right']) if (!!s[a] !== !!was[a] && (live || !s[a])) press(a, !!s[a]);
-  if (live && fresh('jump') && !(now - byKey.ok < 250)) { byPad.ok = now; press('jump', true); }
+  if (two?.space) {                                     // Level 2: the whole D-pad, A jumps and B turns gravity over
+    const flip = s.back, hop = s.jump && !s.back;
+    for (const [k, on, had] of [['up', s.up, was.up], ['down', s.down, was.down], ['a', hop, was.hop], ['b', flip, was.back]]) if (!!on !== !!had && (live || !on)) { if (on && k === 'a') { if (now - byKey.ok < 250) continue; byPad.ok = now; } two.api?.key(k, !!on); }
+    was.hop = !!hop;
+  } else if (live && fresh('jump') && !(now - byKey.ok < 250)) { byPad.ok = now; press('jump', true); }
   if (!s.jump && was.jump) press('jump', false);
   const before = {...was}; for (const a of ['left', 'right', 'up', 'down', 'jump', 'ok', 'back', 'menu']) was[a] = !!s[a];
   if (live) { if (s.menu && !before.menu) padAct('menu', now); return; }
