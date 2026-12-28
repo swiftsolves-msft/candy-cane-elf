@@ -27,18 +27,27 @@ A retro pixel-art climbing game for phones and computers. Help the elf hop from 
 - Fall more than a whole screen, or run out of time, and he goes splat.
 - Each second left when he touches the star adds 10 points.
 - Race medals go by pace: gold (6 seconds a screen or faster) adds 500, silver (7) adds 250, bronze (8) adds 100. The timer's color shows the medal still within reach.
-- Reaching the star opens the Bonus Round, and the score carries over. A splat before the star ends the game there.
+- Reaching the star opens the Bonus Round and then Level 2, and the score carries over. A splat before the star ends the game there.
 - The top 10 scores are saved with your initials when the game ends. Tap the trophy to see them.
 
 ## Bonus Round: the chimney
 
 - The elf climbs by himself. Left leaps to the left wall, right to the right wall.
 - Every second survived is worth 10 points, a parachuting present 250, and the alien ship (between 60 and 90 seconds in) 750.
-- Falling bricks and rising flames end the game. Then the combined total goes on the leaderboard.
+- Falling bricks and rising flames end the round. Then Level 2 starts, and the score carries over.
 - Cupcakes, turkeys and candy canes make him fatter and slow his leap.
 - Every 15 seconds the chimney scrolls 20% faster and the flames rise 10% faster.
 
-The main climb is in `index.html` and the Bonus Round in `level2.html`, which `index.html` opens in a frame. There is no build step. Art, sounds and music are generated in code.
+## Level 2: the space station
+
+- It starts as soon as the Bonus Round ends and lasts 90 seconds.
+- **Phone:** the on-screen D-pad walks, A jumps and B turns gravity over, so he can walk on the ceiling and under the platforms. **Computer:** arrows or WASD, Z or Space for A, X for B. **Controller:** D-pad, A and B.
+- Wrapped gifts are worth 50 points, ornaments 25, a basketball 125, a light blue book 250 and white tennis shoes 300. The shoes also clear all the fat and put gravity right.
+- Candy canes, a burger with fries and a Christmas ham weigh him down. The ham follows him and costs 250 points.
+- From 30 seconds in, a cap in one of the corners fires a laser every 12 seconds. It bounces 3 to 6 times, and one hit ends the game without a leaderboard entry.
+- When time runs out, a gold star appears. Catching it sets off fireworks and ends the game, and a high enough combined total goes on the leaderboard.
+
+The main climb is in `index.html`, the Bonus Round in `level2.html` and Level 2 in `gravity.html`. `index.html` opens the other two in a frame. There is no build step. Art, sounds and music are generated in code.
 
 ## Shared leaderboard
 
